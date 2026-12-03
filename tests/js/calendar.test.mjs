@@ -72,7 +72,7 @@ test("meetingHours sums countable events", () => {
 
 import { partifulEvents } from "../../public/js/stats/calendar.js";
 
-test("partifulEvents counts description links and Partiful titles, splits hosted", () => {
+test("partifulEvents counts description links and Partiful titles", () => {
   const link = ev({ start: "2026-11-21T11:00:00-08:00", end: "2026-11-21T15:00:00-08:00", summary: "Tailgate" });
   link.description = "RSVP Here: https://partiful.com/e/EXAMPLEcccc2222dddd?c=x";
   const titled = ev({ start: "2026-02-14T20:00:00-08:00", end: "2026-02-15T00:00:00-08:00", summary: "Savvy Party (Check Partiful)" });
@@ -81,7 +81,7 @@ test("partifulEvents counts description links and Partiful titles, splits hosted
   hosted.organizerSelf = true;
   const plain = ev({ start: "2026-03-01T10:00:00-08:00", end: "2026-03-01T11:00:00-08:00", summary: "Case prep" });
   plain.description = "partiful is not a link here";
-  assert.deepEqual(partifulEvents([link, titled, hosted, plain]), { events: 3, hosted: 1 });
+  assert.deepEqual(partifulEvents([link, titled, hosted, plain]), { events: 3 });
 });
 
 test("partifulEvents excludes declined but keeps all-day and long parties", () => {
@@ -89,5 +89,5 @@ test("partifulEvents excludes declined but keeps all-day and long parties", () =
   const allDay = ev({ start: "2026-05-02", end: "2026-05-03", summary: "Day party", allDay: true });
   allDay.description = "https://partiful.com/e/abc";
   const long = ev({ start: "2026-05-03T12:00:00-07:00", end: "2026-05-03T18:00:00-07:00", summary: "BBQ", location: "Partiful link in bio" });
-  assert.deepEqual(partifulEvents([declined, allDay, long]), { events: 2, hosted: 0 });
+  assert.deepEqual(partifulEvents([declined, allDay, long]), { events: 2 });
 });

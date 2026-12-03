@@ -71,7 +71,7 @@ test("partiful counts go public but descriptions never do", () => {
   p.description = "SECRET-DESC details at https://partiful.com/e/EXAMPLEaaaa1111bbbb";
   p.organizerSelf = true;
   const r = buildStats({ ...base, events: [...fixture(), p], sent });
-  assert.deepEqual(r.public.partiful, { events: 1, hosted: 1 });
+  assert.deepEqual(r.public.partiful, { events: 1 });
   assert.equal(JSON.stringify(r.public).includes("SECRET-DESC"), false);
   assert.equal(JSON.stringify(r.public).includes("partiful.com"), false);
 });

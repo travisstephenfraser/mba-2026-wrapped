@@ -110,15 +110,15 @@ const PARTIFUL_WORD = /partiful/i;
 
 // Partiful has no API; its events show up on Google Calendar with an RSVP link. Descriptions are only
 // pattern-tested here and never leave the browser. Parties can be all-day or long, so no 4 h cap.
+// No "hosted" count: "Add to calendar" from Partiful makes the user the organizer of their copy,
+// so organizer.self can't tell a party you threw from one you saved (54 vs ~2 on Travis's account).
 export function partifulEvents(events) {
   let total = 0;
-  let hosted = 0;
   for (const e of events) {
     if (e.selfResponse === "declined") continue;
     const hit = PARTIFUL_LINK.test(e.description || "") || PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
     if (!hit) continue;
     total += 1;
-    if (e.organizerSelf) hosted += 1;
   }
-  return { events: total, hosted };
+  return { events: total };
 }

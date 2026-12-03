@@ -96,7 +96,8 @@ def test_partiful_card_needs_its_stat_and_fallback_covers_it():
     c = good_copy()
     c["partiful"] = card("3 Partiful events")
     assert any("partiful" in p for p in validate_copy(c, MINIMAL))
-    s = {**FULL, "partiful": {"events": 14, "hosted": 2}}
+    s = {**FULL, "partiful": {"events": 14}}
     fb = fallback_copy(s)
     assert "partiful" in fb
     assert validate_copy(fb, s) == []
+    assert "host" not in str(fb["partiful"]).lower()

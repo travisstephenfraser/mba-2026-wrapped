@@ -101,9 +101,10 @@ organizer. *(builder-check call)*
    of engagement, not inbound recruiter spam), bucketed into consulting / tech / finance (IB, PE, VC) /
    other, via a hand-built domain → bucket map; genre = largest share.
 8b. **Partiful animal** — 2026 calendar events with a `partiful.com/e/` link in the description or
-   "partiful" in the title/location, split into hosted (user is organizer) and the rest. Declined
+   "partiful" in the title/location (single count; "hosted" dropped 2026-12-02 because Partiful's
+   "Add to calendar" makes the user organizer of their copy, reading 54 hosted vs ~2 real). Declined
    events excluded; all-day and long events count (a party is a party). Descriptions are pattern-
-   checked in the browser only and never leave it; only the two counts do. Card and onboarding say
+   checked in the browser only and never leave it; only the count does. Card and onboarding say
    it only sees Partiful events that reached Google Calendar. (Partiful has no official API; the
    unofficial one needs users to paste a session token, which is out.) *(added 2026-12-02 per Travis)*
 9a. **Cohort energy** — Claude picks which cohort's vibe the year matches (may differ from the
