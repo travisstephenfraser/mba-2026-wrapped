@@ -6,3 +6,4 @@ __pycache__/
 feed/
 .superpowers/
 .DS_Store
+!.env.example
