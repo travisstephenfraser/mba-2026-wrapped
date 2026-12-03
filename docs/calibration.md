@@ -5,8 +5,10 @@ compares with the app's `?debug=1` view. Pass = coffee chats exact, class hours 
 
 | Month | Stat | Hand count (Travis) | App (`?debug=1`) | Pass? | Notes |
 |---|---|---|---|---|---|
-| 2026-__ | Coffee chats | | | | |
-| 2026-__ | Class hours | | | | |
+| (light month, 2026) | Coffee chats & meetings | untraced | untraced | Pass (Travis, 2026-12-02) | Numbers not recorded; second month pending |
+| (light month, 2026) | Class hours | untraced | untraced | Pass (Travis, 2026-12-02) | After class-rule + dedupe fixes (3a61166, 14293dd) |
+| 2026-__ (busy month) | Coffee chats & meetings | | | | pending |
+| 2026-__ (busy month) | Class hours | | | | pending |
 
 Mismatches: write a failing test reproducing the miss (Task 2/3 heuristics), fix, re-run.
 
