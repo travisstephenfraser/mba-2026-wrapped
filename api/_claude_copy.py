@@ -19,7 +19,9 @@ your calendar would: a signature move, a hill you'd die on, a running joke, how 
 bodies and stickers of the stat cards.
 
 Hard rules:
-- Only use numbers that appear in the stats or titles. Never compute new numbers (no sums, averages, percentages of your own).
+- Write NO numbers at all: no digits, no number words (seven, a dozen, twice), no "3x", "#1", "%", or times. Each card's \
+number is displayed separately right above your text, so write around it ("That's a lot of coffee.").
+- Never write a person's name. Refer to courses by their topic, not their course codes.
 - Names and companies only through these placeholders: {first_name}, {top_classmate}, {company_1}, {company_2}, {company_3}. \
 No other braces.
 - No email addresses.

@@ -1,6 +1,6 @@
 import copy as _copy
 
-from api._copy_check import validate_copy, allowed_numbers, DLPS
+from api._copy_check import validate_copy, DLPS
 from api._templates import fallback_copy
 
 FULL = {
@@ -24,7 +24,7 @@ def card(headline, body="", **extra):
 def good_copy():
     return {
         "cover": card("{first_name}'s 2026"),
-        "coffee_chats": card("You logged 142 coffee chats"),
+        "coffee_chats": card("That is a lot of coffee"),
         "cohort": card("Spiritually Axe", match="Axe"),
         "dlp": card("You are Students Always", principle="Students Always"),
         "share": card("Go Bears", promotion="Chief Coffee Officer"),
@@ -35,22 +35,40 @@ def test_good_copy_passes():
     assert validate_copy(good_copy(), FULL) == []
 
 
-def test_flags_number_not_in_stats():
+def test_flags_any_digit_even_if_true():
     c = good_copy()
-    c["coffee_chats"]["headline"] = "You logged 143 coffee chats"
-    assert any("143" in p for p in validate_copy(c, FULL))
+    c["coffee_chats"]["headline"] = "142 coffee chats"
+    assert any("digit" in p for p in validate_copy(c, FULL))
 
 
-def test_accepts_comma_grouped_and_percent_forms():
+def test_flags_number_words_multipliers_and_ranks():
+    for text in ["Forty-seven chats", "Seven in a row", "a dozen syncs", "twice as many", "3x your cohort", "#1 networker", "out by 3am"]:
+        c = good_copy()
+        c["coffee_chats"]["body"] = text
+        assert validate_copy(c, FULL), text
+
+
+def test_everyday_words_that_look_numeric_pass():
     c = good_copy()
-    c["coffee_chats"]["body"] = "1,204 emails sent and 42% consulting."
+    c["coffee_chats"]["body"] = "No one does it like you, and that is the one thing we know."
     assert validate_copy(c, FULL) == []
 
 
-def test_accepts_times_and_title_numbers():
+def test_flags_names_that_appear_next_to_separators_in_titles():
+    s = {**FULL, "titles": ["Travis - Tom Lunch", "Priya / Travis sync", "Leading People"]}
     c = good_copy()
-    c["coffee_chats"]["body"] = "Still in MBA 205 mode at 01:30."
-    assert validate_copy(c, FULL) == []
+    c["coffee_chats"]["body"] = "Lunch with Tom was the highlight."
+    assert any("Tom" in p for p in validate_copy(c, s))
+    c["coffee_chats"]["body"] = "Priya kept you honest."
+    assert any("Priya" in p for p in validate_copy(c, s))
+    c["coffee_chats"]["body"] = "Leading People had you leading people."
+    assert validate_copy(c, s) == []
+
+
+def test_validator_survives_malformed_cards():
+    c = good_copy()
+    c["dlp"] = "Students Always"
+    assert validate_copy(c, FULL)
 
 
 def test_flags_unknown_placeholder_and_accepts_known():
@@ -76,11 +94,6 @@ def test_flags_bad_principle_and_missing_fields():
     assert any("promotion" in p for p in problems)
 
 
-def test_allowed_numbers_has_expected_forms():
-    a = allowed_numbers(FULL)
-    assert {"1204", "1,204", "312.5", "42%", "2026", "12", "01:30"} <= a
-
-
 def test_fallback_passes_validation_for_full_and_minimal():
     assert validate_copy(fallback_copy(FULL), FULL) == []
     assert validate_copy(fallback_copy(MINIMAL), MINIMAL) == []
@@ -94,7 +107,7 @@ def test_fallback_is_deterministic_and_uses_known_principle():
 
 def test_partiful_card_needs_its_stat_and_fallback_covers_it():
     c = good_copy()
-    c["partiful"] = card("3 Partiful events")
+    c["partiful"] = card("Party animal")
     assert any("partiful" in p for p in validate_copy(c, MINIMAL))
     s = {**FULL, "partiful": {"events": 14}}
     fb = fallback_copy(s)
@@ -115,10 +128,23 @@ def test_jargon_card_validates_and_fallback_covers_it():
     assert "jargon" in fb and "circle back" in str(fb["jargon"]).lower()
     assert validate_copy(fb, s) == []
     c = good_copy()
-    c["jargon"] = card("You said circle back 37 times")
+    c["jargon"] = card("You said circle back a lot")
     assert any("jargon" in p for p in validate_copy(c, MINIMAL))
 
 
 def test_fallback_names_the_coffee_card_coffee_chats_and_meetings():
     fb = fallback_copy(FULL)
     assert "meetings" in fb["coffee_chats"]["headline"].lower()
+
+
+def test_fallback_copy_has_no_digits_anywhere():
+    import re
+    for st in (FULL, MINIMAL, {**FULL, "partiful": {"events": 14}, "jargon": {"top": [{"phrase": "circle back", "count": 37}], "scanned": 9}}):
+        fb = fallback_copy(st)
+        texts = [t for card_ in fb.values() for t in card_.values() if isinstance(t, str)]
+        bad = [t for t in texts if re.search(r"\d", re.sub(r"\{\w+\}", "", t).replace("2026", ""))]
+        assert bad == [], bad
+
+
+def test_fallback_cover_does_not_claim_nothing_leaves():
+    assert "Nothing leaves" not in str(fallback_copy(FULL))

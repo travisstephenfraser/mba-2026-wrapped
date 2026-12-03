@@ -23,36 +23,36 @@ def _dlp(s):
 
 
 def fallback_copy(s: dict) -> dict:
+    """Digit-free on purpose: each card's number is rendered from the stats by the browser."""
     c = {"cover": _card("Unofficially presenting", "{first_name}'s 2026 at Haas",
-                        "Tap through. Nothing leaves this wrap.", "WRAPPED 2026")}
+                        "Tap through. We keep nothing.", "WRAPPED 2026")}
     if "class_hours" in s:
-        c["class_hours"] = _card("Class, actually attended", f"{_n(s['class_hours'])} hours in class",
+        c["class_hours"] = _card("Class, actually attended", "Hours in class",
                                  "Chou Hall knows your face.", "STUDENTS ALWAYS")
     if "coffee_chats" in s:
-        c["coffee_chats"] = _card("A perfectly normal amount of coffee", f"{_n(s['coffee_chats'])} coffee chats & meetings",
+        c["coffee_chats"] = _card("A perfectly normal amount of coffee", "Coffee chats & meetings",
                                   "Your barista has your recruiting calendar.", "NETWORKING ATHLETE")
     if "busiest_week" in s:
-        c["busiest_week"] = _card("The week that tried you", f"{_n(s['busiest_week']['hours'])} hours in one week",
+        c["busiest_week"] = _card("The week that tried you", "Your busiest week",
                                   "Oski would have taken a nap.", "SURVIVED IT")
     if "latest_night" in s:
-        c["latest_night"] = _card("Still on the calendar at", s["latest_night"]["end_local"],
+        c["latest_night"] = _card("Still on the calendar at", "Your latest night",
                                   "Golden Bears are nocturnal, apparently.", "NIGHT OWL")
     if "b2b_streak" in s:
-        c["b2b_streak"] = _card("Back-to-back-to-back", f"{_n(s['b2b_streak'])} meetings in a row",
+        c["b2b_streak"] = _card("Back-to-back-to-back", "Meetings in a row",
                                 "No bathroom breaks were scheduled.", "IRON BLADDER")
     if "top_classmate" in s:
         c["top_classmate"] = _card("Your partner in crime", "{top_classmate}",
                                    "Group project soulmates, by the numbers.", "PARTNER IN CRIME")
     if "jargon" in s and s["jargon"].get("top"):
-        t = s["jargon"]["top"][0]
-        c["jargon"] = _card("Your signature move", f"\u201c{t['phrase']}\u201d", 
-                            f"Used {_n(t['count'])} times. Consultants everywhere salute you.", "FLUENT IN CORPORATE")
+        phrase = s["jargon"]["top"][0]["phrase"]
+        c["jargon"] = _card("Your signature move", f"\u201c{phrase}\u201d",
+                            "Consultants everywhere salute you.", "FLUENT IN CORPORATE")
     if "career_genre" in s:
-        g = s["career_genre"]
-        c["career_genre"] = _card("Your career genre", g["genre"].title(),
-                                  f"{_n(g['share_pct'])}% of your outside world, by the calendar.", "YOUR GENRE")
+        c["career_genre"] = _card("Your career genre", s["career_genre"]["genre"].title(),
+                                  "Your outside world, by the calendar.", "YOUR GENRE")
     if "partiful" in s:
-        c["partiful"] = _card("RSVP'd and calendar-blocked", f"{_n(s['partiful']['events'])} Partiful events",
+        c["partiful"] = _card("RSVP'd and calendar-blocked", "Partiful events",
                               "Your Google Calendar has seen things. Oski approves.", "PARTIFUL ANIMAL")
     match = s.get("cohort") if s.get("cohort") in COHORT_MATCHES else "Oski"
     c["cohort"] = _card("Cohort energy", f"Spiritually, you're {match}", "The calendar has spoken.",

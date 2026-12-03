@@ -26,7 +26,7 @@ from api._templates import fallback_copy
 
 PUBLIC_KEYS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
                "top_classmate", "jargon", "career_genre", "partiful", "totals", "cohort", "titles"}
-RATE_LIMIT, RATE_WINDOW = 10, 60.0
+RATE_LIMIT, RATE_WINDOW = 30, 60.0  # campus Wi-Fi puts many students behind one NAT IP
 _hits: dict[str, deque] = defaultdict(deque)
 
 
@@ -74,7 +74,10 @@ def copy():
             candidate = generate_copy(stats, problems)
         except Exception:  # any model/API failure degrades to templates; the body is never logged
             break
-        problems = validate_copy(candidate, stats) if isinstance(candidate, dict) else ["copy was not a JSON object"]
+        try:
+            problems = validate_copy(candidate, stats) if isinstance(candidate, dict) else ["copy was not a JSON object"]
+        except Exception:  # a malformed card must degrade to templates, never a 500 that loses the wrap
+            break
         if not problems:
             return jsonify(copy=candidate, source="claude")
     return jsonify(copy=fallback_copy(stats), source="fallback")

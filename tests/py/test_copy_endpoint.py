@@ -45,7 +45,7 @@ def test_wrong_number_twice_falls_back(client, monkeypatch):
     body = post(client, STATS).get_json()
     assert body["source"] == "fallback"
     assert validate_copy(body["copy"], STATS) == []
-    assert len(calls) == 2 and calls[1] and any("43" in p for p in calls[1])
+    assert len(calls) == 2 and calls[1] and any("digit" in p for p in calls[1])
 
 
 def test_model_exception_falls_back(client, monkeypatch):
@@ -66,9 +66,19 @@ def test_unknown_keys_are_rejected(client):
     assert post(client, {**STATS, "selfEmail": "nope"}).status_code == 400
 
 
-def test_rate_limit_after_ten_per_minute(client, monkeypatch):
+def test_rate_limit_after_thirty_per_minute(client, monkeypatch):
     monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: fallback_copy(s))
-    codes = [post(client, STATS, ip="9.9.9.9").status_code for _ in range(11)]
-    assert codes[:10] == [200] * 10
-    assert codes[10] == 429
+    codes = [post(client, STATS, ip="9.9.9.9").status_code for _ in range(31)]
+    assert codes[:30] == [200] * 30
+    assert codes[30] == 429
     assert post(client, STATS, ip="8.8.8.8").status_code == 200
+
+
+def test_validator_crash_falls_back_instead_of_500(client, monkeypatch):
+    def weird(stats, problems=None):
+        c = fallback_copy(stats)
+        c["dlp"] = "Students Always"
+        return c
+    monkeypatch.setattr(idx, "generate_copy", weird)
+    r = post(client, STATS)
+    assert r.status_code == 200 and r.get_json()["source"] == "fallback"
