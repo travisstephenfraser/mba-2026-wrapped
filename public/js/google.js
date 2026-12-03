@@ -10,10 +10,11 @@ const MAX_RETRIES = 5;
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function getJSON(url, token, { fetchImpl, sleep }) {
+async function getJSON(url, token, { fetchImpl, sleep, diag }) {
   for (let attempt = 0; ; attempt++) {
     const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
     if (r.ok) return r.json();
+    if (diag) diag.statuses[r.status] = (diag.statuses[r.status] || 0) + 1;
     const retryable = r.status === 429 || r.status >= 500;
     if (!retryable || attempt >= MAX_RETRIES) {
       let detail = "";
@@ -27,6 +28,7 @@ async function getJSON(url, token, { fetchImpl, sleep }) {
       err.status = r.status;
       throw err;
     }
+    if (diag) diag.retries += 1;
     await sleep(1000 * 2 ** attempt);
   }
 }
@@ -90,8 +92,10 @@ export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchI
 const header = (headers, name) => headers.find((h) => h.name.toLowerCase() === name)?.value || "";
 const emails = (s) => (s.match(EMAIL_G) || []).map((x) => x.toLowerCase());
 
-export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep } = {}) {
-  const opts = { fetchImpl, sleep };
+// `diag` (optional) is filled with what actually happened so a partial read can never pass as complete.
+export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {} } = {}) {
+  Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {} });
+  const opts = { fetchImpl, sleep, diag };
   const ids = [];
   let pageToken = "";
   do {
@@ -102,6 +106,7 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
     pageToken = page.nextPageToken || "";
   } while (pageToken);
 
+  diag.listed = ids.length;
   const out = [];
   let next = 0;
   let done = 0;
@@ -115,8 +120,9 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
         const d = new Date(header(h, "date"));
         // Subject is kept for the local jargon count; m.snippet (body text) is deliberately ignored.
         out.push({ date: isNaN(d) ? null : d.toISOString(), to: emails(header(h, "to")), cc: emails(header(h, "cc")), subject: header(h, "subject") });
+        diag.read += 1;
       } catch {
-        // one unreadable message shouldn't sink the wrap
+        diag.failed += 1; // counted; the caller decides whether the read is complete enough to use
       }
       done += 1;
       onProgress(done);

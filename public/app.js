@@ -80,17 +80,19 @@ async function run(cohort) {
     const profile = await fetchProfile(token);
     const { events, tz } = await fetchCalendarEvents(token, { onProgress: (n) => status(`Reading your calendar… ${n} events`) });
     let sent = null;
+    const gmailDiag = {};
     if (auth.granted.gmail) {
       status("Reading who you emailed…");
-      sent = await fetchSentHeaders(token, { onProgress: (n) => status(`Reading who you emailed… ${n}`) });
+      sent = await fetchSentHeaders(token, { diag: gmailDiag, onProgress: (n) => status(`Reading who you emailed… ${n}`) });
     }
+    const sentIncomplete = !!gmailDiag.listed && gmailDiag.failed / gmailDiag.listed > 0.05;
     await revoke(token);
     token = null;
     status("Writing your wrap…");
-    const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort });
+    const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort, sentIncomplete });
     const copyPromise = getCopy(stats.public);
     if (new URLSearchParams(location.search).has("debug")) {
-      const report = calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped });
+      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped }), gmailDiag };
       renderDebug(root, report, async () => showDeck(stats.public, stats.private, await copyPromise));
       return;
     }

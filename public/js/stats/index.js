@@ -37,7 +37,9 @@ function cleanTitles(events) {
   return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TITLES).map(([t]) => t);
 }
 
-export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = null }) {
+export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = null, sentIncomplete = false }) {
+  const gmailReason = sentIncomplete ? "gmail_incomplete" : "gmail_not_granted";
+  if (sentIncomplete) sent = null; // undercounted mail would make email-based cards quietly wrong
   const pub = {};
   const priv = { first_name: firstName, top_classmate: null };
   const dropped = [];
@@ -68,7 +70,7 @@ export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = nu
   attempt("b2b_streak", () => b2bStreak(events, tz));
 
   if (sent === null) {
-    dropped.push({ card: "top_classmate", reason: "gmail_not_granted" });
+    dropped.push({ card: "top_classmate", reason: gmailReason });
   } else {
     attempt("top_classmate", () => {
       const t = topClassmate(events, sent, selfEmail);

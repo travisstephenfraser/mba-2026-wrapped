@@ -137,3 +137,21 @@ test("fetchSentHeaders asks for Subject, keeps it locally, and never keeps the b
   assert.equal(msg.subject, "Quick question");
   assert.equal(JSON.stringify(msg).includes("BODY TEXT"), false);
 });
+
+test("fetchSentHeaders reports listed, read, failed, retries and status counts", async () => {
+  let n = 0;
+  const fetchImpl = async (url) => {
+    if (url.includes("/messages?")) return res({ messages: [{ id: "ok1" }, { id: "flaky" }, { id: "dead" }] });
+    if (url.includes("/dead")) return res({}, 429);
+    if (url.includes("/flaky") && n++ < 2) return res({}, 429);
+    return res({ payload: { headers: [{ name: "To", value: "a@b.com" }, { name: "Date", value: "Mon, 2 Mar 2026 10:00:00 -0800" }] } });
+  };
+  const diag = {};
+  const sent = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep, diag });
+  assert.equal(sent.length, 2);
+  assert.equal(diag.listed, 3);
+  assert.equal(diag.read, 2);
+  assert.equal(diag.failed, 1);
+  assert.equal(diag.statuses["429"], 2 + 6);
+  assert.equal(diag.retries, 2 + 5);
+});

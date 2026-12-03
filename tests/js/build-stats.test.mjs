@@ -101,3 +101,10 @@ test("no jargon drops the card", () => {
   assert.equal("jargon" in r.public, false);
   assert.ok(r.dropped.some((d) => d.card === "jargon"));
 });
+
+test("an incomplete Gmail read drops email-based cards with an honest reason", () => {
+  const r = buildStats({ ...base, events: fixture(), sent, sentIncomplete: true });
+  assert.equal("top_classmate" in r.public, false);
+  assert.deepEqual(r.dropped.find((d) => d.card === "top_classmate"), { card: "top_classmate", reason: "gmail_incomplete" });
+  assert.equal(r.public.totals.sent_emails, null);
+});

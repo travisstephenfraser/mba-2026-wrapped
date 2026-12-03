@@ -69,6 +69,11 @@ export function renderDebug(root, report, onContinue) {
   go.onclick = onContinue;
   wrap.append(go);
 
+  if (report.gmailDiag?.listed !== undefined) {
+    const g = report.gmailDiag;
+    wrap.append(el("h2", "Gmail read"), table(["listed", "read", "failed", "retries", "error statuses"],
+      [[g.listed, g.read, g.failed, g.retries, Object.entries(g.statuses).map(([s, n]) => `${s}×${n}`).join(", ") || "none"]]));
+  }
   wrap.append(el("h2", "Dropped cards"), table(["card", "reason"], report.dropped.map((d) => [d.card, d.reason])));
   wrap.append(el("h2", "Class check: every repeated title"),
     table(["title", "counted?", "sessions", "weeks", "hours", "why"],
