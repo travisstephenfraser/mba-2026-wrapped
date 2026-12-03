@@ -142,7 +142,7 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
         diag.failed += 1; // counted; the caller decides whether the read is complete enough to use
       }
       done += 1;
-      onProgress(done);
+      onProgress(done, ids.length);
     }
   };
   await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, ids.length) }, worker));

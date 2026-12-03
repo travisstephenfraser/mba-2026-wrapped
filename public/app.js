@@ -4,6 +4,7 @@ import { fetchCalendarEvents, fetchSentHeaders } from "./js/google.js";
 import { buildStats } from "./js/stats/index.js";
 import { shareTiles, downloadShare } from "./js/share.js";
 import { calibrationReport, renderDebug } from "./js/debug.js";
+import { createProgress } from "./js/progress.js";
 
 const root = document.getElementById("app");
 
@@ -70,25 +71,29 @@ function onboarding() {
 
 async function run(cohort) {
   let token = null;
+  let progress = null;
   try {
     const { client_id: clientId } = await (await fetch("/api/health")).json();
     if (!clientId) throw new Error("Google client is not configured");
     const auth = await signIn(clientId);
     token = auth.token;
     if (!auth.granted.calendar) throw new Error("Calendar access is needed for a wrap. Try again and leave Calendar ticked.");
-    status("Reading your calendar…");
+    progress = createProgress(root);
+    progress.phase("Reading your calendar…", { indeterminate: true });
     const profile = await fetchProfile(token);
-    const { events, tz } = await fetchCalendarEvents(token, { onProgress: (n) => status(`Reading your calendar… ${n} events`) });
+    const { events, tz } = await fetchCalendarEvents(token, {
+      onProgress: (n) => progress.phase(`Reading your calendar… ${n.toLocaleString()} events`, { indeterminate: true }),
+    });
     let sent = null;
     const gmailDiag = {};
     if (auth.granted.gmail) {
-      status("Reading who you emailed…");
-      sent = await fetchSentHeaders(token, { diag: gmailDiag, onProgress: (n) => status(`Reading who you emailed… ${n}`) });
+      progress.phase("Listing the emails you sent…", { indeterminate: true });
+      sent = await fetchSentHeaders(token, { diag: gmailDiag, onProgress: (n, total) => progress.update("Reading who you emailed", n, total) });
     }
     const sentIncomplete = !!gmailDiag.listed && gmailDiag.failed / gmailDiag.listed > 0.05;
     await revoke(token);
     token = null;
-    status("Writing your wrap…");
+    progress.writing();
     const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort, sentIncomplete });
     const copyPromise = getCopy(stats.public);
     if (new URLSearchParams(location.search).has("debug")) {
@@ -98,8 +103,10 @@ async function run(cohort) {
     }
     showDeck(stats.public, stats.private, await copyPromise);
   } catch (e) {
+    progress?.stop();
     status(`Something went wrong: ${e.message}`);
   } finally {
+    progress?.stop();
     if (token) revoke(token).catch(() => {});
   }
 }

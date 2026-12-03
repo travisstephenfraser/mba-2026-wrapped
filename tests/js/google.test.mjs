@@ -185,3 +185,11 @@ test("requests are paced: message reads wait minIntervalMs between starts", asyn
   await fetchSentHeaders("tok", { fetchImpl, sleep: async (ms) => { waits.push(ms); }, minIntervalMs: 25, now: (() => { let t = 0; return () => t; })() });
   assert.deepEqual(waits.filter((w) => w > 0), [25, 50]);
 });
+
+test("fetchSentHeaders reports progress as (done, total)", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => (url.includes("/messages?") ? res({ messages: [{ id: "a" }, { id: "b" }] }) : okMsg());
+  await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep, minIntervalMs: 0, onProgress: (d, t) => calls.push([d, t]) });
+  assert.deepEqual(calls.at(-1), [2, 2]);
+  assert.ok(calls.every(([, t]) => t === 2));
+});
