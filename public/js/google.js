@@ -7,6 +7,9 @@ const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime"]);
 const EMAIL_G = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const MAX_IN_FLIGHT = 10;
 const MAX_RETRIES = 5;
+const MIN_INTERVAL_MS = 25; // <= 40 message reads/s, under Gmail's ~50/s per-user limit
+// Gmail reports per-user throttling as 403 with these reasons, not only as 429.
+const RATE_REASONS = new Set(["userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded"]);
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -14,15 +17,20 @@ async function getJSON(url, token, { fetchImpl, sleep, diag }) {
   for (let attempt = 0; ; attempt++) {
     const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
     if (r.ok) return r.json();
-    if (diag) diag.statuses[r.status] = (diag.statuses[r.status] || 0) + 1;
-    const retryable = r.status === 429 || r.status >= 500;
+    let reason = "";
+    let message = "";
+    try {
+      const body = await r.json();
+      reason = body?.error?.errors?.[0]?.reason || body?.error?.status || "";
+      message = body?.error?.message || "";
+    } catch { /* non-JSON error body */ }
+    if (diag) {
+      diag.statuses[r.status] = (diag.statuses[r.status] || 0) + 1;
+      if (reason) diag.reasons[reason] = (diag.reasons[reason] || 0) + 1;
+    }
+    const retryable = r.status === 429 || r.status >= 500 || (r.status === 403 && RATE_REASONS.has(reason));
     if (!retryable || attempt >= MAX_RETRIES) {
-      let detail = "";
-      try {
-        const body = await r.json();
-        const reason = body?.error?.errors?.[0]?.reason || body?.error?.status || "";
-        detail = [reason, body?.error?.message].filter(Boolean).join(": ");
-      } catch { /* non-JSON error body */ }
+      const detail = [reason, message].filter(Boolean).join(": ");
       const api = url.startsWith(GMAIL) ? "Gmail" : url.startsWith(CAL) ? "Calendar" : "Google";
       const err = new Error(`${api} ${r.status}${detail ? ` (${detail})` : ""}`);
       err.status = r.status;
@@ -93,8 +101,9 @@ const header = (headers, name) => headers.find((h) => h.name.toLowerCase() === n
 const emails = (s) => (s.match(EMAIL_G) || []).map((x) => x.toLowerCase());
 
 // `diag` (optional) is filled with what actually happened so a partial read can never pass as complete.
-export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {} } = {}) {
-  Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {} });
+export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {},
+  minIntervalMs = MIN_INTERVAL_MS, now = Date.now } = {}) {
+  Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {} });
   const opts = { fetchImpl, sleep, diag };
   const ids = [];
   let pageToken = "";
@@ -110,10 +119,18 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
   const out = [];
   let next = 0;
   let done = 0;
+  let nextAt = 0;
+  const pace = async () => { // shared by all workers: request starts are spaced minIntervalMs apart
+    const t = now();
+    const wait = Math.max(0, nextAt - t);
+    nextAt = Math.max(t, nextAt) + minIntervalMs;
+    if (wait > 0) await sleep(wait);
+  };
   const meta = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject";
   const worker = async () => {
     while (next < ids.length) {
       const id = ids[next++];
+      await pace();
       try {
         const m = await getJSON(`${GMAIL}/messages/${id}?${meta}`, token, opts);
         const h = m.payload?.headers || [];

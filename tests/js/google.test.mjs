@@ -155,3 +155,33 @@ test("fetchSentHeaders reports listed, read, failed, retries and status counts",
   assert.equal(diag.statuses["429"], 2 + 6);
   assert.equal(diag.retries, 2 + 5);
 });
+
+const err403 = (reason) => ({ ok: false, status: 403, json: async () => ({ error: { code: 403, errors: [{ reason }], message: reason } }) });
+const okMsg = () => res({ payload: { headers: [{ name: "To", value: "a@b.com" }, { name: "Date", value: "Mon, 2 Mar 2026 10:00:00 -0800" }] } });
+
+test("Gmail's 403 userRateLimitExceeded is retried like a 429 and its reason is recorded", async () => {
+  let n = 0;
+  const fetchImpl = async (url) => (url.includes("/messages?") ? res({ messages: [{ id: "m1" }] }) : (n++ < 2 ? err403("userRateLimitExceeded") : okMsg()));
+  const diag = {};
+  const sent = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep, diag, minIntervalMs: 0 });
+  assert.equal(sent.length, 1);
+  assert.equal(diag.failed, 0);
+  assert.equal(diag.retries, 2);
+  assert.equal(diag.reasons.userRateLimitExceeded, 2);
+});
+
+test("a permission 403 is not retried and is counted as failed with its reason", async () => {
+  const fetchImpl = async (url) => (url.includes("/messages?") ? res({ messages: [{ id: "m1" }] }) : err403("insufficientPermissions"));
+  const diag = {};
+  await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep, diag, minIntervalMs: 0 });
+  assert.equal(diag.failed, 1);
+  assert.equal(diag.retries, 0);
+  assert.equal(diag.reasons.insufficientPermissions, 1);
+});
+
+test("requests are paced: message reads wait minIntervalMs between starts", async () => {
+  const waits = [];
+  const fetchImpl = async (url) => (url.includes("/messages?") ? res({ messages: [{ id: "a" }, { id: "b" }, { id: "c" }] }) : okMsg());
+  await fetchSentHeaders("tok", { fetchImpl, sleep: async (ms) => { waits.push(ms); }, minIntervalMs: 25, now: (() => { let t = 0; return () => t; })() });
+  assert.deepEqual(waits.filter((w) => w > 0), [25, 50]);
+});
