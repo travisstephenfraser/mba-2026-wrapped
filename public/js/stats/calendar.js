@@ -1,21 +1,60 @@
 // Pure calendar stats. All local-time math uses the calendar's IANA time zone, never the browser's.
 const HOUR = 3_600_000;
 const MIN = 60_000;
-// Class = a weekly cadence (same title on >= 4 distinct weeks, 45 min-4 h sessions) that sounds like a class
-// and isn't office hours, a meeting, a club, prep, a meal or the gym. Travis's direction, 2026-12-02.
+// Class = a weekly cadence (same title on >= 4 distinct weeks, 45 min-6 h sessions) that sounds like a class
+// and isn't office hours, a meeting, a club/team/board, prep, a meal or the gym. Travis's direction, 2026-12-02;
+// word lists widened after the independent audit (team/board/committee series inflated; social/interview/data
+// courses were missed).
 const COURSE_CODE = /\b[A-Z]{2,8} ?\d{1,3}[A-Z]{0,2}\b/; // COMPSCI 260A, MBA290N, UGBA 10 (case-sensitive)
 const ROOM_CODE = /\b[NSCF]\d{3}[A-Z]?\b/; // Haas rooms: N370, C250, S420K
 const CAMPUS = /Chou|Cheit|Spieker|Haas|Koret|Jacobs Hall|Wheeler|Dwinelle|Soda|Gateway|Evans|Etcheverry|Sutardja|Li Ka Shing|Stanley|Moffitt|Valley Life/i;
-const SUBJECT = /lecture|discussion|section|seminar|\blab\b|\bclass\b|course|recitation|fundamentals|intro(duction)? to|principles|managing|leading|leadership|strategy|finance|accounting|marketing|negotiat|economics|analytics|operations|entrepreneur|innovation|venture|pricing|ethics|management|policy|statistics|microecon|macroecon/i;
-const NOT_CLASS = /office hours?|\bOH\b|1:1|one[- ]on[- ]one|\bsync\b|stand-?up|meeting|\bclub\b|\bgym\b|workout|lunch|dinner|breakfast|happy hour|coffee|\bcall\b|interview|\bprep\b|\bhold\b|\bblock\b|commute|focus time|\bGBM\b|social|party|info session|visit(ation)?\b|\btour\b|\bpanel\b|reception|webinar|admissions|open house/i;
+const SUBJECT = /lecture|discussion|section|seminar|\blab\b|\bclass\b|course|recitation|fundamentals|intro(duction)? to|principles|managing|leading|leadership|strategy|finance|accounting|marketing|negotiat|economics|analytics|operations|entrepreneur|innovation|venture|pricing|ethics|management|policy|statistics|microecon|macroecon|\bdata\b|decisions?|problem (solving|finding)|organizational|behavior|communication|valuation|investing|supply chain|product|sector|corporate|responsibility|impact/i;
+const NOT_CLASS = /office hours?|\bOH\b|1:1|one[- ]on[- ]one|\bsync\b|stand-?up|meeting|\bclub\b|\bteam\b|\bboard\b|committee|fellows|study group|workstream|\bproject\b|\bweekly\b|\bgym\b|workout|lunch|dinner|breakfast|happy hour|coffee|\bcall\b|\binterview\b|\bprep\b|\bhold\b|\bblock\b|commute|focus time|\bGBM\b|\bsocial\b(?!\s+(sector|impact|responsibility|enterprise|innovation|entrepreneurship|media))|party|info session|visit(ation)?\b|\btour\b|\bpanel\b|reception|webinar|admissions|open house/i;
 const MIN_CLASS_WEEKS = 4;
-const COFFEE_TITLE = /coffee|chat|catch ?up/i;
+const COFFEE_TITLE = /\b(coffee|chat|catch[- ]?up)\b/i;
+const NOT_COFFEE = /fireside|group chat|webinar|panel|info session/i;
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const dur = (e) => new Date(e.end) - new Date(e.start);
 
+const norm = (t) => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
+
+// The user is plausibly there: not declined, and not an invite they never answered (unless they organized it).
+export function attending(e) {
+  if (e.selfResponse === "declined") return false;
+  if (e.selfResponse === "needsAction" && !e.organizerSelf) return false;
+  return true;
+}
+
+// The same event copied onto several calendars (distinct UIDs) counts once.
+function uniq(events) {
+  const seen = new Set();
+  return events.filter((e) => {
+    const k = `${e.start}|${e.end}|${norm(e.summary)}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+// Meetings-like events: timed, attended, 10 min to 4 h (shorter = reminders/due dates, longer = travel/blocks).
 export function countable(events) {
-  return events.filter((e) => !e.allDay && e.selfResponse !== "declined" && dur(e) > 0 && dur(e) <= 4 * HOUR);
+  return uniq(events).filter((e) => attending(e) && !e.allDay && dur(e) >= 10 * MIN && dur(e) <= 4 * HOUR);
+}
+
+// Total time covered by intervals, overlaps counted once.
+function unionMs(events) {
+  const iv = events.map((e) => [new Date(e.start).getTime(), new Date(e.end).getTime()]).sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let cur = null;
+  for (const [s, en] of iv) {
+    if (!cur || s > cur[1]) {
+      if (cur) total += cur[1] - cur[0];
+      cur = [s, en];
+    } else cur[1] = Math.max(cur[1], en);
+  }
+  if (cur) total += cur[1] - cur[0];
+  return total;
 }
 
 const fmtCache = new Map();
@@ -53,8 +92,9 @@ function soundsLikeClass(e) {
 // ?debug=1 view both read this, so the debug view explains exactly what the stat did.
 export function classDiagnosis(events, tz) {
   const groups = new Map();
-  for (const e of countable(events)) {
-    const key = String(e.summary || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const base = uniq(events).filter((e) => attending(e) && !e.allDay && dur(e) > 0);
+  for (const e of base) {
+    const key = norm(e.summary);
     if (!key) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(e);
@@ -62,11 +102,11 @@ export function classDiagnosis(events, tz) {
   const out = [];
   for (const all of groups.values()) {
     if (all.length < 2) continue;
-    const g = all.filter((e) => dur(e) / MIN >= 45 && dur(e) / MIN <= 240);
+    const g = all.filter((e) => dur(e) / MIN >= 45 && dur(e) / MIN <= 360);
     const weeks = new Set(g.map((e) => weekKey(e.start, tz))).size;
     let reason = "counted";
-    if (NOT_CLASS.test(all[0].summary)) reason = "not a class (office hours, meeting, club, prep, meal, gym…)";
-    else if (g.length === 0) reason = "sessions aren't 45 min–4 h";
+    if (NOT_CLASS.test(all[0].summary)) reason = "not a class (office hours, meeting, club, team, board, prep, meal, gym…)";
+    else if (g.length === 0) reason = "sessions aren't 45 min–6 h";
     else if (!g.some(soundsLikeClass)) reason = "doesn't sound like a class (no course code, room, building, or subject word)";
     else if (weeks < MIN_CLASS_WEEKS) reason = `only ${weeks} weeks (needs ${MIN_CLASS_WEEKS})`;
     const counted = reason === "counted";
@@ -77,7 +117,14 @@ export function classDiagnosis(events, tz) {
 }
 
 export function classEvents(events, tz) {
-  return classDiagnosis(events, tz).filter((g) => g.counted).flatMap((g) => g.events);
+  // Two counted series in the same slot (bCourses feed + your own copy, different titles) count once.
+  const seen = new Set();
+  return classDiagnosis(events, tz).filter((g) => g.counted).flatMap((g) => g.events).filter((e) => {
+    const k = `${e.start}|${e.end}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 export function classHours(events, tz) {
@@ -85,13 +132,15 @@ export function classHours(events, tz) {
 }
 
 export function meetingHours(events, tz) {
-  return r1(countable(events).reduce((s, e) => s + dur(e), 0) / HOUR);
+  return r1(unionMs(countable(events)) / HOUR);
 }
 
 export function coffeeChats(events, tz) {
+  // One-off 15-45 min 1:1s or coffee-titled events; recurring 1:1s (advisors, coaches) aren't coffee chats.
   const hits = countable(events).filter((e) => {
     const m = dur(e) / MIN;
-    if (m < 15 || m > 45) return false;
+    if (m < 15 || m > 45 || e.recurring) return false;
+    if (NOT_COFFEE.test(e.summary || "")) return false;
     const others = (e.attendees || []).filter((a) => !a.self && !a.resource);
     return others.length === 1 || COFFEE_TITLE.test(e.summary || "");
   });
@@ -103,17 +152,21 @@ export function busiestWeek(events, tz) {
   for (const e of countable(events)) {
     const l = local(e.start, tz);
     const wk = mondayOf(l.date, l.weekday);
-    weeks.set(wk, (weeks.get(wk) || 0) + dur(e));
+    if (!weeks.has(wk)) weeks.set(wk, []);
+    weeks.get(wk).push(e);
   }
   let best = null;
-  for (const [weekOf, ms] of weeks) if (!best || ms > best.ms) best = { weekOf, ms };
+  for (const [weekOf, evs] of weeks) {
+    const ms = unionMs(evs);
+    if (!best || ms > best.ms) best = { weekOf, ms };
+  }
   return best ? { hours: r1(best.ms / HOUR), weekOf: best.weekOf } : null;
 }
 
 export function latestNight(events, tz) {
   let best = null;
   for (const e of countable(events)) {
-    const l = local(e.end, tz);
+    const l = local(e.end, e.timeZone || tz); // a Tokyo trek visit is judged in Tokyo time
     const score = (l.hh * 60 + l.mm - 300 + 1440) % 1440; // minutes since 05:00
     if (!best || score > best.score) best = { score, l };
   }
@@ -137,7 +190,9 @@ export function b2bStreak(events, tz) {
     best = Math.max(best, 1);
     for (let i = 1; i < day.length; i++) {
       const s = new Date(day[i].start);
-      if (s - end <= 10 * MIN) {
+      if (s < end) {
+        end = new Date(Math.max(end, new Date(day[i].end))); // overlap = same slot, not another meeting
+      } else if (s - end <= 10 * MIN) {
         run += 1;
         end = new Date(Math.max(end, new Date(day[i].end)));
       } else {
@@ -157,11 +212,15 @@ const PARTIFUL_WORD = /partiful/i;
 // pattern-tested here and never leave the browser. Parties can be all-day or long, so no 4 h cap.
 // No "hosted" count: "Add to calendar" from Partiful makes the user the organizer of their copy,
 // so organizer.self can't tell a party you threw from one you saved (54 vs ~2 on Travis's account).
+const PARTIFUL_NOT = /planning|\bsync\b|meeting/i;
+
 export function isPartiful(e) {
-  if (e.selfResponse === "declined") return false;
-  return PARTIFUL_LINK.test(e.description || "") || PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
+  if (!attending(e)) return false;
+  if (PARTIFUL_LINK.test(e.description || "")) return true;
+  const word = PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
+  return word && !PARTIFUL_NOT.test(e.summary || "");
 }
 
 export function partifulEvents(events) {
-  return { events: events.filter(isPartiful).length };
+  return { events: uniq(events).filter(isPartiful).length };
 }
