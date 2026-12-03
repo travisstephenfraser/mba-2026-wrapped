@@ -49,23 +49,35 @@ function soundsLikeClass(e) {
   return COURSE_CODE.test(t) || ROOM_CODE.test(loc) || ROOM_CODE.test(t) || CAMPUS.test(loc) || SUBJECT.test(t);
 }
 
-export function classEvents(events, tz) {
+// Every title that repeats, with whether it counted as class and, if not, why. classEvents and the
+// ?debug=1 view both read this, so the debug view explains exactly what the stat did.
+export function classDiagnosis(events, tz) {
   const groups = new Map();
   for (const e of countable(events)) {
-    const m = dur(e) / MIN;
     const key = String(e.summary || "").trim().toLowerCase().replace(/\s+/g, " ");
-    if (m < 45 || m > 240 || !key) continue;
+    if (!key) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(e);
   }
   const out = [];
-  for (const g of groups.values()) {
-    if (NOT_CLASS.test(g[0].summary)) continue;
-    if (!g.some(soundsLikeClass)) continue;
-    if (new Set(g.map((e) => weekKey(e.start, tz))).size < MIN_CLASS_WEEKS) continue;
-    out.push(...g);
+  for (const all of groups.values()) {
+    if (all.length < 2) continue;
+    const g = all.filter((e) => dur(e) / MIN >= 45 && dur(e) / MIN <= 240);
+    const weeks = new Set(g.map((e) => weekKey(e.start, tz))).size;
+    let reason = "counted";
+    if (NOT_CLASS.test(all[0].summary)) reason = "not a class (office hours, meeting, club, prep, meal, gym…)";
+    else if (g.length === 0) reason = "sessions aren't 45 min–4 h";
+    else if (!g.some(soundsLikeClass)) reason = "doesn't sound like a class (no course code, room, building, or subject word)";
+    else if (weeks < MIN_CLASS_WEEKS) reason = `only ${weeks} weeks (needs ${MIN_CLASS_WEEKS})`;
+    const counted = reason === "counted";
+    out.push({ title: all[0].summary, sessions: g.length, weeks, hours: r1(g.reduce((s, e) => s + dur(e), 0) / HOUR),
+      counted, reason, events: counted ? g : all });
   }
-  return out;
+  return out.sort((a, b) => (b.counted - a.counted) || (b.sessions - a.sessions));
+}
+
+export function classEvents(events, tz) {
+  return classDiagnosis(events, tz).filter((g) => g.counted).flatMap((g) => g.events);
 }
 
 export function classHours(events, tz) {
@@ -145,13 +157,11 @@ const PARTIFUL_WORD = /partiful/i;
 // pattern-tested here and never leave the browser. Parties can be all-day or long, so no 4 h cap.
 // No "hosted" count: "Add to calendar" from Partiful makes the user the organizer of their copy,
 // so organizer.self can't tell a party you threw from one you saved (54 vs ~2 on Travis's account).
+export function isPartiful(e) {
+  if (e.selfResponse === "declined") return false;
+  return PARTIFUL_LINK.test(e.description || "") || PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
+}
+
 export function partifulEvents(events) {
-  let total = 0;
-  for (const e of events) {
-    if (e.selfResponse === "declined") continue;
-    const hit = PARTIFUL_LINK.test(e.description || "") || PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
-    if (!hit) continue;
-    total += 1;
-  }
-  return { events: total };
+  return { events: events.filter(isPartiful).length };
 }

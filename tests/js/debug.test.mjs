@@ -37,3 +37,37 @@ test("classmateScores ranks candidates and topClassmate agrees with it", () => {
   assert.deepEqual(s.map((x) => x.email), ["ana@berkeley.edu", "bo@berkeley.edu"]);
   assert.equal(s[0].sharedMeetings + s[0].emails, 3);
 });
+
+import { classDiagnosis } from "../../public/js/stats/calendar.js";
+
+function weekly(summary, weeks, extra = {}) {
+  return Array.from({ length: weeks }, (_, i) => {
+    const s = new Date(Date.parse("2026-09-15T11:00:00-07:00") + i * 7 * 86400000);
+    return ev({ start: s.toISOString(), end: new Date(s.getTime() + 90 * 60000).toISOString(), summary, recurring: true, ...extra });
+  });
+}
+
+test("classDiagnosis explains every repeated title: counted or why not", () => {
+  const events = [
+    ...weekly("Fundamentals of Agentic AI", 5, { location: "N570" }),
+    ...weekly("HSA Office Hours - S420K", 6),
+    ...weekly("Negotiations", 3, { location: "C220" }),
+    ...weekly("Pickup basketball", 6),
+  ];
+  const d = Object.fromEntries(classDiagnosis(events, LA).map((g) => [g.title, g]));
+  assert.deepEqual([d["Fundamentals of Agentic AI"].counted, d["Fundamentals of Agentic AI"].sessions, d["Fundamentals of Agentic AI"].hours], [true, 5, 7.5]);
+  assert.match(d["HSA Office Hours - S420K"].reason, /not a class/);
+  assert.match(d["Negotiations"].reason, /3 weeks/);
+  assert.match(d["Pickup basketball"].reason, /doesn.t sound like a class/);
+});
+
+test("calibrationReport groups coffee chats and partiful events by title", () => {
+  const coffee = (d, t, who_) => ev({ start: `2026-03-${d}T10:00:00-08:00`, end: `2026-03-${d}T10:30:00-08:00`, summary: t, attendees: [who(who_)] });
+  const p = ev({ start: "2026-04-01T20:00:00-07:00", end: "2026-04-01T23:00:00-07:00", summary: "Spring Fling" });
+  p.description = "https://partiful.com/e/abc";
+  const r = calibrationReport({ events: [coffee("02", "Coffee chat", "a@bain.com"), coffee("09", "Coffee chat", "b@bcg.com"), coffee("10", "Intro call", "c@x.com"), p],
+    sent: [], selfEmail: ME, tz: LA, dropped: [] });
+  assert.deepEqual(r.coffeeByTitle, [{ title: "Coffee chat", count: 2 }, { title: "Intro call", count: 1 }]);
+  assert.deepEqual(r.partifulByTitle, [{ title: "Spring Fling", count: 1 }]);
+  assert.ok(Array.isArray(r.classDiagnosis));
+});

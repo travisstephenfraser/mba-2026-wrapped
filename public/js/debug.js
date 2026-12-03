@@ -1,5 +1,5 @@
 // ?debug=1 calibration view. Renders the user's own events in their own browser; nothing here is posted.
-import { countable, classEvents, coffeeChats, busiestWeek, localDateOf, weekKey } from "./stats/calendar.js";
+import { countable, classEvents, classDiagnosis, coffeeChats, busiestWeek, localDateOf, weekKey, isPartiful } from "./stats/calendar.js";
 import { classmateScores } from "./stats/people.js";
 
 const HOUR = 3_600_000;
@@ -24,9 +24,18 @@ export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
   }
   const bw = busiestWeek(events, tz);
   const weekEvents = bw ? countable(events).filter((e) => weekKey(e.start, tz) === bw.weekOf).map((e) => row(e, tz)) : [];
+  const byTitle = (list) => {
+    const m = new Map();
+    for (const e of list) m.set(e.summary, (m.get(e.summary) || 0) + 1);
+    return [...m.entries()].map(([title, count]) => ({ title, count })).sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
+  };
+  const coffeeByTitle = byTitle(coffeeChats(events, tz).events);
+  const partifulByTitle = byTitle(events.filter(isPartiful));
+  const diagnosis = classDiagnosis(events, tz).map(({ events: _e, ...g }) => g);
   let candidates = [];
   try { candidates = classmateScores(events, sent || [], selfEmail).slice(0, 5); } catch { /* shown as empty */ }
-  return { classByMonth, coffeeByMonth, busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, dropped };
+  return { classByMonth, coffeeByMonth, coffeeByTitle, partifulByTitle, classDiagnosis: diagnosis,
+    busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, dropped };
 }
 
 function el(tag, text) {
@@ -58,6 +67,11 @@ export function renderDebug(root, report, onContinue) {
   wrap.append(go);
 
   wrap.append(el("h2", "Dropped cards"), table(["card", "reason"], report.dropped.map((d) => [d.card, d.reason])));
+  wrap.append(el("h2", "Class check: every repeated title"),
+    table(["title", "counted?", "sessions", "weeks", "hours", "why"],
+      report.classDiagnosis.map((g) => [g.title, g.counted ? "yes" : "no", g.sessions, g.weeks, g.hours, g.reason])));
+  wrap.append(el("h2", "Coffee chats by title"), table(["title", "count"], report.coffeeByTitle.map((r) => [r.title, r.count])));
+  wrap.append(el("h2", "Partiful events by title"), table(["title", "count"], report.partifulByTitle.map((r) => [r.title, r.count])));
   wrap.append(el("h2", "Class hours by month"),
     table(["month", "hours", "events"], Object.entries(report.classByMonth).sort().map(([m, v]) => [m, v.hours, v.events.length])));
   for (const [m, v] of Object.entries(report.classByMonth).sort()) {
