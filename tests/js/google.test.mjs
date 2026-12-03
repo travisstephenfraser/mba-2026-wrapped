@@ -109,3 +109,18 @@ test("Calendar errors are labeled Calendar", async () => {
   const fetchImpl = async () => ({ ok: false, status: 403, json: async () => ({ error: { message: "nope", errors: [{ reason: "forbidden" }] } }) });
   await assert.rejects(fetchCalendarEvents("tok", { fetchImpl, sleep: noSleep }), (e) => /Calendar/.test(e.message) && /forbidden/.test(e.message));
 });
+
+test("recurring instances share an iCalUID but are all kept; true duplicates across calendars are merged", async () => {
+  const inst = (start, end) => ({ id: `s_${start}`, iCalUID: "series@google.com", recurringEventId: "s", status: "confirmed",
+    summary: "Fundamentals of Agentic AI", start: { dateTime: start }, end: { dateTime: end } });
+  const a = inst("2026-09-15T16:00:00-07:00", "2026-09-15T18:00:00-07:00");
+  const b = inst("2026-09-22T16:00:00-07:00", "2026-09-22T18:00:00-07:00");
+  const fetchImpl = async (url) => {
+    if (url.includes("/users/me/calendarList")) {
+      return res({ items: [{ id: "me", primary: true, selected: true, timeZone: "America/Los_Angeles" }, { id: "club-cal", selected: true }] });
+    }
+    return res({ items: url.includes("club-cal") ? [a] : [a, b] });
+  };
+  const { events } = await fetchCalendarEvents("tok", { fetchImpl });
+  assert.equal(events.length, 2);
+});

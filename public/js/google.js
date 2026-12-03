@@ -75,7 +75,10 @@ export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchI
         if (item.status === "cancelled" || SKIP_TYPES.has(item.eventType)) continue;
         const e = mapEvent(item);
         if (!e.start || localDate(e.start, tz) < YEAR_START) continue;
-        if (!seen.has(e.iCalUID)) seen.set(e.iCalUID, e);
+        // Every instance of a recurring event shares one iCalUID, so the key needs the start too;
+        // this still merges the same event appearing on two calendars.
+        const key = `${e.iCalUID}|${e.start}`;
+        if (!seen.has(key)) seen.set(key, e);
       }
       onProgress(seen.size);
       pageToken = page.nextPageToken || "";

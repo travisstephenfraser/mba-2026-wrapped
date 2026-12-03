@@ -9,7 +9,7 @@ const at = (d, h, mins, extra = {}) => ev({ start: `2026-03-${d}T${h}:00:00-08:0
 
 function fixture() {
   return [
-    at("02", "09", 90, { summary: "MBA 205 Leading People", recurring: true }),
+    ...["02", "09", "16", "23"].map((d) => at(d, "09", 90, { summary: "MBA 205 Leading People", recurring: true })),
     at("03", "10", 30, { summary: "Coffee w/ a@mckinsey.com", attendees: [who("a@mckinsey.com")] }),
     at("04", "11", 60, { summary: "Case prep", attendees: [who("ana.lee@berkeley.edu"), who("b@bain.com")] }),
     at("05", "12", 30, { summary: "Catch up", attendees: [who("ana.lee@berkeley.edu")] }),
@@ -58,7 +58,7 @@ test("sent=null drops top_classmate but keeps career_genre", () => {
 
 test("public stats use snake_case shapes the copy API expects", () => {
   const r = buildStats({ ...base, events: fixture(), sent });
-  assert.equal(r.public.class_hours, 1.5);
+  assert.equal(r.public.class_hours, 6.0);
   assert.equal(r.public.coffee_chats, 2);
   assert.deepEqual(Object.keys(r.public.busiest_week).sort(), ["hours", "week_of"]);
   assert.deepEqual(Object.keys(r.public.latest_night).sort(), ["date", "end_local"]);

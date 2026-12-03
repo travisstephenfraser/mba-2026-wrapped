@@ -4,24 +4,56 @@ import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHo
 import { ev, who } from "./fixtures/events.mjs";
 
 const LA = "America/Los_Angeles";
+// A weekly series: `weeks` sessions, 7 days apart, starting on a 2026 Fall Monday/Tuesday.
+function weekly(summary, { weeks = 6, start = "2026-09-15T11:00:00-07:00", mins = 90, location = "", recurring = true, ...extra } = {}) {
+  return Array.from({ length: weeks }, (_, i) => {
+    const s = new Date(Date.parse(start) + i * 7 * 86400000);
+    return ev({ start: s.toISOString(), end: new Date(s.getTime() + mins * 60000).toISOString(), summary, location, recurring, ...extra });
+  });
+}
 const mba = (day) => ev({ start: `2026-02-${day}T09:00:00-08:00`, end: `2026-02-${day}T10:30:00-08:00`, summary: "MBA 205 Leading People", recurring: true });
 
-test("classHours sums recurring course events", () => {
-  assert.equal(classHours([mba("02"), mba("04")], LA), 3.0);
+test("classHours counts a weekly class with a Haas room code and no course code", () => {
+  assert.equal(classHours(weekly("Managing the New Product Development Process", { location: "N370" }), LA), 9.0);
+});
+
+test("classHours counts course codes without a space and non-Haas courses", () => {
+  assert.equal(classHours(weekly("MBA290N-1 - Managing NPD", { weeks: 4, mins: 60 }), LA), 4.0);
+  assert.equal(classHours(weekly("COMPSCI 260A", { weeks: 4, mins: 90, location: "Jacobs Hall 310" }), LA), 6.0);
+});
+
+test("classHours counts a weekly subject-titled class with no location", () => {
+  assert.equal(classHours(weekly("Entrepreneurship", { weeks: 5, mins: 210 }), LA), 17.5);
+  assert.equal(classHours(weekly("Fundamentals of Agentic AI", { weeks: 4, mins: 120, location: "N570" }), LA), 8.0);
+});
+
+test("classHours counts repeated non-recurring events with a weekly cadence", () => {
+  assert.equal(classHours(weekly("Leading People", { weeks: 5, mins: 60, location: "Chou N270", recurring: false }), LA), 5.0);
+});
+
+test("classHours ignores office hours, club meetings, gym, and non-class weekly events", () => {
+  const notClass = [
+    ...weekly("HSA Office Hours - S420K", { mins: 180 }),
+    ...weekly("Consulting Club Weekly Meeting", { location: "Chou N500" }),
+    ...weekly("Gym"),
+    ...weekly("Case prep", { location: "C250" }),
+  ];
+  assert.equal(classHours(notClass, LA), 0);
+});
+
+test("classHours needs at least 4 weeks of cadence", () => {
+  assert.equal(classHours(weekly("Negotiations", { weeks: 3, location: "Cheit C220" }), LA), 0);
+  assert.equal(classHours([mba("02"), mba("04")], LA), 0);
 });
 
 test("classHours is 0 when no class-like events exist", () => {
   assert.equal(classHours([ev({ start: "2026-02-02T09:00:00-08:00", end: "2026-02-02T10:00:00-08:00", recurring: true })], LA), 0);
 });
 
-test("classHours matches Haas locations on recurring events", () => {
-  const e = ev({ start: "2026-02-02T09:00:00-08:00", end: "2026-02-02T10:00:00-08:00", summary: "Negotiations", location: "Chou Hall N370", recurring: true });
-  assert.equal(classHours([e], LA), 1.0);
-});
-
-test("declined events are excluded", () => {
-  const d = { ...mba("06"), selfResponse: "declined" };
-  assert.equal(classHours([mba("02"), d], LA), 1.5);
+test("declined sessions are excluded", () => {
+  const sessions = weekly("Strategy", { weeks: 5, mins: 60, location: "N470" });
+  sessions[4] = { ...sessions[4], selfResponse: "declined" };
+  assert.equal(classHours(sessions, LA), 4.0);
 });
 
 test("all-day and multi-day events are excluded from busiestWeek", () => {

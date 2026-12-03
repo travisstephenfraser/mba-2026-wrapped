@@ -1,5 +1,5 @@
 // ?debug=1 calibration view. Renders the user's own events in their own browser; nothing here is posted.
-import { countable, isClass, coffeeChats, busiestWeek, localDateOf, weekKey } from "./stats/calendar.js";
+import { countable, classEvents, coffeeChats, busiestWeek, localDateOf, weekKey } from "./stats/calendar.js";
 import { classmateScores } from "./stats/people.js";
 
 const HOUR = 3_600_000;
@@ -9,7 +9,7 @@ const row = (e, tz) => ({ date: localDateOf(e.start, tz), summary: e.summary, ho
 
 export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
   const classByMonth = {};
-  for (const e of countable(events).filter(isClass)) {
+  for (const e of classEvents(events, tz)) {
     const m = localDateOf(e.start, tz).slice(0, 7);
     classByMonth[m] ??= { hours: 0, events: [] };
     classByMonth[m].events.push(row(e, tz));

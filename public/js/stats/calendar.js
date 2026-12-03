@@ -1,8 +1,14 @@
 // Pure calendar stats. All local-time math uses the calendar's IANA time zone, never the browser's.
 const HOUR = 3_600_000;
 const MIN = 60_000;
-const CLASS_TITLE = /\b(MBA|EWMBA|UGBA)\s?\d{3}[A-Z]?\b/i;
-const CLASS_PLACE = /Chou|Cheit|Spieker|Haas/i;
+// Class = a weekly cadence (same title on >= 4 distinct weeks, 45 min-4 h sessions) that sounds like a class
+// and isn't office hours, a meeting, a club, prep, a meal or the gym. Travis's direction, 2026-12-02.
+const COURSE_CODE = /\b[A-Z]{2,8} ?\d{1,3}[A-Z]{0,2}\b/; // COMPSCI 260A, MBA290N, UGBA 10 (case-sensitive)
+const ROOM_CODE = /\b[NSCF]\d{3}[A-Z]?\b/; // Haas rooms: N370, C250, S420K
+const CAMPUS = /Chou|Cheit|Spieker|Haas|Koret|Jacobs Hall|Wheeler|Dwinelle|Soda|Gateway|Evans|Etcheverry|Sutardja|Li Ka Shing|Stanley|Moffitt|Valley Life/i;
+const SUBJECT = /lecture|discussion|section|seminar|\blab\b|\bclass\b|course|recitation|fundamentals|intro(duction)? to|principles|managing|leading|leadership|strategy|finance|accounting|marketing|negotiat|economics|analytics|operations|entrepreneur|innovation|venture|pricing|ethics|management|policy|statistics|microecon|macroecon/i;
+const NOT_CLASS = /office hours?|\bOH\b|1:1|one[- ]on[- ]one|\bsync\b|stand-?up|meeting|\bclub\b|\bgym\b|workout|lunch|dinner|breakfast|happy hour|coffee|\bcall\b|interview|\bprep\b|\bhold\b|\bblock\b|commute|focus time|\bGBM\b|social|party/i;
+const MIN_CLASS_WEEKS = 4;
 const COFFEE_TITLE = /coffee|chat|catch ?up/i;
 
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -37,12 +43,33 @@ export function weekKey(iso, tz) {
   return mondayOf(l.date, l.weekday);
 }
 
-export function isClass(e) {
-  return e.recurring && (CLASS_TITLE.test(e.summary || "") || CLASS_PLACE.test(e.location || ""));
+function soundsLikeClass(e) {
+  const t = e.summary || "";
+  const loc = e.location || "";
+  return COURSE_CODE.test(t) || ROOM_CODE.test(loc) || ROOM_CODE.test(t) || CAMPUS.test(loc) || SUBJECT.test(t);
+}
+
+export function classEvents(events, tz) {
+  const groups = new Map();
+  for (const e of countable(events)) {
+    const m = dur(e) / MIN;
+    const key = String(e.summary || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (m < 45 || m > 240 || !key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    if (NOT_CLASS.test(g[0].summary)) continue;
+    if (!g.some(soundsLikeClass)) continue;
+    if (new Set(g.map((e) => weekKey(e.start, tz))).size < MIN_CLASS_WEEKS) continue;
+    out.push(...g);
+  }
+  return out;
 }
 
 export function classHours(events, tz) {
-  return r1(countable(events).filter(isClass).reduce((s, e) => s + dur(e), 0) / HOUR);
+  return r1(classEvents(events, tz).reduce((s, e) => s + dur(e), 0) / HOUR);
 }
 
 export function meetingHours(events, tz) {
