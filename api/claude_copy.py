@@ -1,0 +1,82 @@
+"""One Claude call per wrap: counts + calendar titles in, themed card copy (JSON) out. Nothing is logged."""
+import json
+
+import anthropic
+
+from api.copy_check import DLPS, COHORT_MATCHES, STAT_CARDS, CARD_IDS
+
+MODEL = "claude-opus-5-5"
+
+SYSTEM = """You write the card copy for an unofficial, student-made "Wrapped" of a UC Berkeley Haas MBA student's 2026.
+
+Voice: witty, warm, tongue-in-cheek Berkeley/Haas insider. Fair game: Oski, Go Bears, Chou Hall, recruiting season, case prep, \
+the four full-time cohorts (Axe, Blue, Gold, Oski), the Defining Leadership Principles. Think Spotify Wrapped meets a roast from \
+a friend who likes you. Never mean. Never mock or single out a person named in a calendar title; refer to people only through \
+placeholders.
+
+You receive a JSON object of stats and up to 300 calendar event titles. Use the titles to find themes the way a friend reading \
+your calendar would: a signature move, a hill you'd die on, a running joke, how the year changed. Weave those into the kickers, \
+bodies and stickers of the stat cards.
+
+Hard rules:
+- Only use numbers that appear in the stats or titles. Never compute new numbers (no sums, averages, percentages of your own).
+- Names and companies only through these placeholders: {first_name}, {top_classmate}, {company_1}, {company_2}, {company_3}. \
+No other braces.
+- No email addresses.
+- Write a card only for the card ids in the schema.
+- kicker: a short lead-in tag (under 8 words). headline: big and punchy (under 10 words). body: 1-2 sentences. \
+sticker: 1-4 words, ALL CAPS.
+- cohort.match: which cohort's energy the year matches (may differ from the student's own cohort, for the joke).
+- dlp.principle: the one Defining Leadership Principle the year most embodies; the body says why in one line.
+- share.promotion: a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""
+
+
+def _card_schema(extra=None):
+    props = {f: {"type": "string"} for f in ("kicker", "headline", "body", "sticker")}
+    props.update(extra or {})
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+def copy_schema(stats: dict) -> dict:
+    cards = {}
+    for cid in CARD_IDS:
+        if cid in STAT_CARDS and cid not in stats:
+            continue
+        extra = None
+        if cid == "dlp":
+            extra = {"principle": {"type": "string", "enum": DLPS}}
+        elif cid == "cohort":
+            extra = {"match": {"type": "string", "enum": COHORT_MATCHES}}
+        elif cid == "share":
+            extra = {"promotion": {"type": "string"}}
+        cards[cid] = _card_schema(extra)
+    return {"type": "object", "properties": cards, "required": list(cards), "additionalProperties": False}
+
+
+_client = None
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        _client = anthropic.Anthropic()
+    return _client
+
+
+def generate_copy(stats: dict, problems: list[str] | None = None) -> dict:
+    content = "Stats:\n" + json.dumps(stats, sort_keys=True)
+    if problems:
+        content += "\n\nYour previous copy failed these checks; fix every one:\n- " + "\n- ".join(problems)
+    response = _get_client().beta.messages.create(
+        model=MODEL,
+        max_tokens=16000,
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+        system=SYSTEM,
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": copy_schema(stats)}},
+        messages=[{"role": "user", "content": content}],
+    )
+    if response.stop_reason in ("refusal", "max_tokens"):
+        raise RuntimeError(f"claude stop_reason={response.stop_reason}")
+    text = next(b.text for b in response.content if b.type == "text")
+    return json.loads(text)
