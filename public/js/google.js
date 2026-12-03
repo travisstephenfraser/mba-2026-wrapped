@@ -3,7 +3,8 @@ const CAL = "https://www.googleapis.com/calendar/v3";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const YEAR_START = "2026-01-01";
 const SKIP_CAL = /#holiday|#contacts|#weeknum/;
-const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime", "fromGmail"]); // fromGmail = flights, reservations
+// fromGmail = flights/reservations; birthday = contacts' birthdays (names, not the user's events)
+const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime", "fromGmail", "birthday"]);
 const EMAIL_G = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const MAX_IN_FLIGHT = 5; // Gmail answers 403 rateLimitExceeded when too many reads are in flight (10 bounced ~38%, 2026-12-02)
 const MAX_RETRIES = 5;
@@ -89,14 +90,17 @@ export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchI
       const q = new URLSearchParams({ singleEvents: "true", orderBy: "startTime", maxResults: "2500", timeMin, timeMax });
       if (pageToken) q.set("pageToken", pageToken);
       const page = await getJSON(`${CAL}/calendars/${encodeURIComponent(cal.id)}/events?${q}`, token, opts);
+      // Events on calendars the user doesn't own (a partner's, a club feed) aren't the user's meetings
+      // unless they attended; attending() and cleanTitles() read this flag.
+      const ownCalendar = !!cal.primary || cal.accessRole === "owner";
       for (const item of page.items || []) {
         if (item.status === "cancelled" || SKIP_TYPES.has(item.eventType)) continue;
-        const e = mapEvent(item);
+        const e = { ...mapEvent(item), ownCalendar };
         if (!e.start || localDate(e.start, tz) < YEAR_START) continue;
         // Every instance of a recurring event shares one iCalUID, so the key needs the start too;
         // this still merges the same event appearing on two calendars.
         const key = `${e.iCalUID}|${e.start}`;
-        if (!seen.has(key)) seen.set(key, e);
+        if (!seen.has(key) || (e.ownCalendar && !seen.get(key).ownCalendar)) seen.set(key, e);
       }
       onProgress(seen.size);
       pageToken = page.nextPageToken || "";

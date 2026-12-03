@@ -58,3 +58,14 @@ test("F12: Gmail is incomplete at 2% failed reads, including exactly 5%", () => 
   assert.equal(isGmailIncomplete({ listed: 1000, failed: 19 }), false);
   assert.equal(isGmailIncomplete({}), false);
 });
+
+test("CR-R3: 'w/Name' without a space is scrubbed too", () => {
+  assert.equal(cleanTitles([at("Coffee w/Sarah")]).join(" ").includes("Sarah"), false);
+});
+
+test("CR-R4: titles from unanswered invites and from others' calendars never leave the browser", () => {
+  const unanswered = at("Spam webinar invite", { selfResponse: "needsAction" });
+  const shared = at("Partner's dentist"); shared.ownCalendar = false; shared.selfResponse = null;
+  const theirMeeting = at("Their board meeting"); theirMeeting.ownCalendar = false; theirMeeting.selfResponse = null;
+  assert.deepEqual(cleanTitles([unanswered, theirMeeting, at("Leading People")]), ["Leading People"]);
+});

@@ -20,9 +20,17 @@ const dur = (e) => new Date(e.end) - new Date(e.start);
 const norm = (t) => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
 
 // The user is plausibly there: not declined, and not an invite they never answered (unless they organized it).
-export function attending(e) {
+// Not declined and not an unanswered invite: enough for class feeds and Partiful feeds.
+export function notDeclined(e) {
   if (e.selfResponse === "declined") return false;
   if (e.selfResponse === "needsAction" && !e.organizerSelf) return false;
+  return true;
+}
+
+// The user's own meeting: also not a no-response event on someone else's or a subscribed calendar.
+export function attending(e) {
+  if (!notDeclined(e)) return false;
+  if (e.selfResponse == null && e.ownCalendar === false && !e.organizerSelf) return false;
   return true;
 }
 
@@ -92,7 +100,7 @@ function soundsLikeClass(e) {
 // ?debug=1 view both read this, so the debug view explains exactly what the stat did.
 export function classDiagnosis(events, tz) {
   const groups = new Map();
-  const base = uniq(events).filter((e) => attending(e) && !e.allDay && dur(e) > 0);
+  const base = uniq(events).filter((e) => notDeclined(e) && !e.allDay && dur(e) > 0); // bCourses feeds count
   for (const e of base) {
     const key = norm(e.summary);
     if (!key) continue;
@@ -166,7 +174,8 @@ export function busiestWeek(events, tz) {
 export function latestNight(events, tz) {
   let best = null;
   for (const e of countable(events)) {
-    const l = local(e.end, e.timeZone || tz); // a Tokyo trek visit is judged in Tokyo time
+    // Your own event abroad is judged in its zone; someone else's invite in yours (its zone is the organizer's).
+    const l = local(e.end, e.organizerSelf && e.timeZone ? e.timeZone : tz);
     const score = (l.hh * 60 + l.mm - 300 + 1440) % 1440; // minutes since 05:00
     if (!best || score > best.score) best = { score, l };
   }
@@ -215,7 +224,7 @@ const PARTIFUL_WORD = /partiful/i;
 const PARTIFUL_NOT = /planning|\bsync\b|meeting/i;
 
 export function isPartiful(e) {
-  if (!attending(e)) return false;
+  if (!notDeclined(e)) return false; // Partiful's own feed is a subscribed calendar of your invites
   if (PARTIFUL_LINK.test(e.description || "")) return true;
   const word = PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
   return word && !PARTIFUL_NOT.test(e.summary || "");

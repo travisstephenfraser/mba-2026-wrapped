@@ -17,27 +17,42 @@ function gis() {
   });
 }
 
-export async function signIn(clientId) {
+// Prepare the token client before the click: Safari only opens Google's popup if requestAccessToken runs
+// synchronously inside the tap, so nothing may be awaited between the click and request().
+export async function prepareSignIn(clientId) {
   const oauth2 = await gis();
-  return new Promise((resolve, reject) => {
-    const client = oauth2.initTokenClient({
-      client_id: clientId,
-      scope: ALL,
-      include_granted_scopes: true,
-      callback: (resp) => {
-        if (resp.error) return reject(new Error(resp.error_description || resp.error));
-        resolve({
-          token: resp.access_token,
-          granted: {
-            calendar: oauth2.hasGrantedAllScopes(resp, SCOPES.calendar),
-            gmail: oauth2.hasGrantedAllScopes(resp, SCOPES.gmail),
-          },
-        });
-      },
-      error_callback: (err) => reject(new Error(err?.type === "popup_closed" ? "Sign-in window was closed" : (err?.message || "Sign-in failed"))),
-    });
-    client.requestAccessToken();
+  let pending = null;
+  const client = oauth2.initTokenClient({
+    client_id: clientId,
+    scope: ALL,
+    include_granted_scopes: true,
+    callback: (resp) => {
+      if (!pending) return;
+      const { resolve, reject } = pending;
+      pending = null;
+      if (resp.error) return reject(new Error(resp.error_description || resp.error));
+      resolve({
+        token: resp.access_token,
+        granted: {
+          calendar: oauth2.hasGrantedAllScopes(resp, SCOPES.calendar),
+          gmail: oauth2.hasGrantedAllScopes(resp, SCOPES.gmail),
+        },
+      });
+    },
+    error_callback: (err) => {
+      if (!pending) return;
+      const { reject } = pending;
+      pending = null;
+      reject(new Error(err?.type === "popup_closed" ? "Sign-in window was closed" : (err?.message || "Sign-in failed")));
+    },
   });
+  return {
+    request() {
+      const p = new Promise((resolve, reject) => { pending = { resolve, reject }; });
+      client.requestAccessToken();
+      return p;
+    },
+  };
 }
 
 export async function revoke(token) {

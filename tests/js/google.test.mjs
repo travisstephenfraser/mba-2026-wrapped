@@ -216,3 +216,19 @@ test("F12: retry backoff has jitter so parallel readers don't retry in lockstep"
   await fetchSentHeaders("tok", { fetchImpl, sleep: async (ms) => { waits.push(ms); }, minIntervalMs: 0, random: () => 1 });
   assert.deepEqual(waits, [1250]); // 1000 * 2^0 * (0.75 + 0.5 * 1)
 });
+
+test("CR4/R2: events carry calendar ownership; birthday events are skipped", async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes("/users/me/calendarList")) return res({ items: [
+      { id: "me", primary: true, selected: true, accessRole: "owner", timeZone: "America/Los_Angeles" },
+      { id: "friend", selected: true, accessRole: "reader" } ] });
+    const base = { status: "confirmed", start: { dateTime: "2026-03-03T10:00:00-08:00" }, end: { dateTime: "2026-03-03T11:00:00-08:00" } };
+    if (url.includes("/friend/")) return res({ items: [{ ...base, id: "f1", iCalUID: "f1", summary: "Their thing" }] });
+    return res({ items: [{ ...base, id: "m1", iCalUID: "m1", summary: "Mine" }, { ...base, id: "b", iCalUID: "b", eventType: "birthday", summary: "Sarah Chen's birthday" }] });
+  };
+  const { events } = await fetchCalendarEvents("tok", { fetchImpl });
+  const by = Object.fromEntries(events.map((e) => [e.summary, e]));
+  assert.equal(by["Mine"].ownCalendar, true);
+  assert.equal(by["Their thing"].ownCalendar, false);
+  assert.equal(by["Sarah Chen's birthday"], undefined);
+});

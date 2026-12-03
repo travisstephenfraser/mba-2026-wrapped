@@ -12,7 +12,12 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
   const tiles = [];
   const add = (big, label) => tiles.push({ big: String(big), label });
-  if (copy?.share?.promotion) add(copy.share.promotion, "YOUR UNOFFICIAL PROMOTION");
+  if (copy?.share?.promotion) {
+    // Only {first_name} is filled on the image; other placeholders are dropped so names stay off unless opted in.
+    const promo = copy.share.promotion.replace(/\{first_name\}/g, priv?.first_name || "You").replace(/\{\w+\}/g, "")
+      .replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").replace(/[\s,]+$/, "").trim();
+    if (promo) add(promo, "YOUR UNOFFICIAL PROMOTION");
+  }
   if (pub.coffee_chats) add(fmt(pub.coffee_chats), "COFFEE CHATS & MEETINGS");
   if (pub.partiful?.events) add(fmt(pub.partiful.events), "PARTIFUL EVENTS");
   if (pub.jargon?.top?.[0]) add(`\u201c${pub.jargon.top[0].phrase}\u201d`, `YOUR SIGNATURE PHRASE \u00b7 ${fmt(pub.jargon.top[0].count)}x`);

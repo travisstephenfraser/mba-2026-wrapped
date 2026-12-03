@@ -66,7 +66,7 @@ _client = None
 def _get_client():
     global _client
     if _client is None:
-        _client = anthropic.Anthropic()
+        _client = anthropic.Anthropic(timeout=20, max_retries=1)  # the user is watching a spinner
     return _client
 
 

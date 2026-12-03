@@ -98,3 +98,4 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat-value { font: 900 clamp(48px, 7vw, 96px)/0.95 var(--display); color: var(--blue); letter-spacing: -.01em; }
 .stat-label { font: 700 15px var(--display); color: var(--ink); text-transform: uppercase; letter-spacing: .06em; }
+.ob-note { font-size: 13px; color: var(--mid); min-height: 1em; }

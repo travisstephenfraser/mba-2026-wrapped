@@ -1,5 +1,6 @@
-import { cardModels, render, localCopy } from "./js/cards.js";
-import { signIn, revoke, fetchProfile } from "./js/auth.js";
+import { cardModels, render } from "./js/cards.js";
+import { getCopy } from "./js/copy.js";
+import { prepareSignIn, revoke, fetchProfile } from "./js/auth.js";
 import { fetchCalendarEvents, fetchSentHeaders, isGmailIncomplete } from "./js/google.js";
 import { buildStats } from "./js/stats/index.js";
 import { shareTiles, downloadShare } from "./js/share.js";
@@ -13,19 +14,6 @@ function el(tag, cls, text) {
   if (cls) n.className = cls;
   if (text !== undefined) n.textContent = text;
   return n;
-}
-
-// Never lose a finished scan to the copy endpoint: any failure (429, 400, 500, offline) renders local copy.
-async function getCopy(publicStats) {
-  try {
-    const r = await fetch("/api/copy", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(publicStats),
-    });
-    if (!r.ok) throw new Error(`copy ${r.status}`);
-    return (await r.json()).copy;
-  } catch {
-    return localCopy(publicStats);
-  }
 }
 
 let shareHandler = null;
@@ -67,20 +55,27 @@ function onboarding() {
   consent.type = "checkbox";
   consentLabel.append(consent, document.createTextNode(" I get what's read, where it goes, and the limits."));
   const go = el("button", "btn share", "Sign in with Google");
+  const note = el("p", "body ob-note", "Getting Google sign-in ready…");
   go.disabled = true;
-  consent.onchange = () => { go.disabled = !consent.checked; };
-  go.onclick = () => run(cohort.value || null);
-  card.append(cohortLabel, consentLabel, go);
+  let signer = null;
+  const refresh = () => { go.disabled = !(consent.checked && signer); };
+  consent.onchange = refresh;
+  go.onclick = () => run(cohort.value || null, signer); // run() calls signer.request() before any await
+  fetch("/api/health").then((r) => r.json()).then(({ client_id: id }) => {
+    if (!id) throw new Error("Google client is not configured");
+    return prepareSignIn(id);
+  }).then((s) => { signer = s; note.textContent = ""; refresh(); })
+    .catch((e) => { note.textContent = `Sign-in unavailable: ${e.message}. If you opened this inside an app, try Safari or Chrome.`; });
+  card.append(cohortLabel, consentLabel, go, note);
   root.replaceChildren(card);
 }
 
-async function run(cohort) {
+async function run(cohort, signer) {
   let token = null;
   let progress = null;
+  const authPromise = signer.request(); // synchronous inside the click, so Safari allows the popup
   try {
-    const { client_id: clientId } = await (await fetch("/api/health")).json();
-    if (!clientId) throw new Error("Google client is not configured");
-    const auth = await signIn(clientId);
+    const auth = await authPromise;
     token = auth.token;
     if (!auth.granted.calendar) throw new Error("Calendar access is needed for a wrap. Try again and leave Calendar ticked.");
     progress = createProgress(root);

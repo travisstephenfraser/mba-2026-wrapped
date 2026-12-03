@@ -1,5 +1,5 @@
 // Splits stats into what may leave the browser (public) and what fills placeholders locally (private).
-import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable, partifulEvents } from "./calendar.js";
+import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable, partifulEvents, attending } from "./calendar.js";
 import { topClassmate, careerGenre } from "./people.js";
 import { jargonCounts } from "./jargon.js";
 
@@ -16,7 +16,7 @@ const SCRUB = [
   /\d{5,}/g,                                                                   // meeting ids, long digit runs
   /\([^)]*\)/g,                                                                // parentheticals: "(McKinsey)"
 ];
-const WITH_NAME = /\b(w\/|with)\s+[^,;|()\-–:]+/gi;                             // "Coffee w/ Sarah Chen" -> "Coffee w/"
+const WITH_NAME = /\b(w\/\s*|with\s+)[^,;|()\-–:]+/gi;                         // "Coffee w/ Sarah Chen", "w/Sarah" -> "Coffee w/"
 const MAX_TITLES = 300;
 
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
@@ -53,10 +53,10 @@ export function jargonTexts(events, sent) {
 export function cleanTitles(events) {
   const freq = new Map();
   for (const e of events) {
-    if (e.selfResponse === "declined" || SENSITIVE.test(e.summary || "")) continue;
+    if (!attending(e) || SENSITIVE.test(e.summary || "")) continue; // never send others' or unanswered titles
     let t = String(e.summary || "").replace(EMAIL_RE_G, "");
     for (const re of SCRUB) t = t.replace(re, " ");
-    t = t.replace(WITH_NAME, "$1").replace(/\s+/g, " ").trim();
+    t = t.replace(WITH_NAME, (_, w) => w.trim()).replace(/\s+/g, " ").trim();
     if (t) freq.set(t, (freq.get(t) || 0) + 1);
   }
   return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TITLES).map(([t]) => t);

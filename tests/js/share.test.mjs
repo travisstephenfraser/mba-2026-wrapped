@@ -41,3 +41,10 @@ test("tiles use brand colors that stand out from the blue background", () => {
 test("the coffee tile is labeled coffee chats & meetings", () => {
   assert.ok(shareTiles(pub, priv, copy, {}).some((t) => t.label === "COFFEE CHATS & MEETINGS"));
 });
+
+test("CR-R1: the promotion tile fills {first_name} but never other placeholders", () => {
+  const tiles = shareTiles(pub, priv, { ...copy, share: { promotion: "{first_name}, Chief of {top_classmate}" } }, { includeNames: false });
+  assert.equal(tiles[0].big.includes("{"), false);
+  assert.ok(tiles[0].big.startsWith("Travis"));
+  assert.equal(tiles[0].big.includes("Sam"), false);
+});

@@ -59,6 +59,7 @@ test("F6: invites the user never answered (and didn't organize) are excluded", (
 test("F10: latest night uses the event's own time zone and ignores flights and sub-10-minute reminders", () => {
   const tokyo = ev({ start: "2026-05-12T15:00:00+09:00", end: "2026-05-12T17:30:00+09:00", summary: "Company visit" });
   tokyo.timeZone = "Asia/Tokyo";
+  tokyo.organizerSelf = true; // the user's own trek event
   const home = ev({ start: "2026-05-20T21:00:00-07:00", end: "2026-05-20T22:30:00-07:00", summary: "Study" });
   assert.equal(latestNight([tokyo, home], LA).endLocal, "22:30");
   const due = ev({ start: "2026-05-21T23:59:00-07:00", end: "2026-05-22T00:00:00-07:00", summary: "Assignment due" });
@@ -78,4 +79,27 @@ test("F11: Partiful ignores planning syncs and unanswered invites", () => {
   const link = p("Spring Fling"); link.description = "https://partiful.com/e/abc";
   const unanswered = p("Rooftop"); unanswered.description = "https://partiful.com/e/def"; unanswered.selfResponse = "needsAction";
   assert.deepEqual(partifulEvents([link, p("Partiful planning sync"), unanswered]), { events: 1 });
+});
+
+test("CR4: events on calendars the user doesn't own (shared/subscribed), with no response, aren't the user's meetings", () => {
+  const theirs = ev({ start: "2026-03-03T10:00:00-08:00", end: "2026-03-03T10:30:00-08:00", summary: "Coffee chat with alumni", attendees: [who("a@x.com")], selfResponse: null });
+  theirs.ownCalendar = false;
+  assert.equal(coffeeChats([theirs], LA).count, 0);
+  assert.equal(busiestWeek([theirs], LA), null);
+  const mine = { ...theirs, selfResponse: "accepted" };
+  assert.equal(coffeeChats([mine], LA).count, 1);
+});
+
+test("CR4: a subscribed class feed (not owned, no response) still counts toward class hours", () => {
+  const feed = weekly("COMPSCI 260A", { weeks: 4, mins: 90, selfResponse: null }).map((e) => ({ ...e, ownCalendar: false }));
+  assert.equal(classHours(feed, LA), 6);
+});
+
+test("CR5: latest night uses the user's zone for invites organized by someone else", () => {
+  const nyInvite = ev({ start: "2026-04-14T19:00:00-07:00", end: "2026-04-14T20:00:00-07:00", summary: "Recruiter call" });
+  nyInvite.timeZone = "America/New_York";
+  nyInvite.organizerSelf = false;
+  assert.equal(latestNight([nyInvite], LA).endLocal, "20:00");
+  const mineAbroad = { ...nyInvite, organizerSelf: true, timeZone: "Asia/Tokyo" };
+  assert.equal(latestNight([mineAbroad], LA).endLocal, "12:00");
 });

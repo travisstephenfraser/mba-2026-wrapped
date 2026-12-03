@@ -82,3 +82,45 @@ def test_validator_crash_falls_back_instead_of_500(client, monkeypatch):
     monkeypatch.setattr(idx, "generate_copy", weird)
     r = post(client, STATS)
     assert r.status_code == 200 and r.get_json()["source"] == "fallback"
+
+
+def test_oversized_or_malformed_bodies_are_rejected_before_claude(client, monkeypatch):
+    called = []
+    monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: called.append(1) or fallback_copy(s))
+    assert post(client, {**STATS, "titles": ["x"] * 301}).status_code == 400
+    assert post(client, {**STATS, "titles": ["y" * 151]}).status_code == 400
+    assert post(client, {**STATS, "coffee_chats": "lots"}).status_code == 400
+    assert post(client, {**STATS, "jargon": ["circle back"]}).status_code == 400
+    big = client.post("/api/copy", data="{" + " " * (70 * 1024) + "}", content_type="application/json", environ_base={"REMOTE_ADDR": "5.5.5.5"})
+    assert big.status_code in (400, 413)
+    assert called == []
+
+
+def test_retry_is_skipped_when_the_first_call_used_the_time_budget(client, monkeypatch):
+    calls = []
+    clock = iter([0.0, 16.0, 16.0, 16.0])
+    monkeypatch.setattr(idx, "monotonic", lambda: next(clock))
+    def bad(stats, problems=None):
+        calls.append(1)
+        c = fallback_copy(stats)
+        c["coffee_chats"]["headline"] = "43 chats"
+        return c
+    monkeypatch.setattr(idx, "generate_copy", bad)
+    assert post(client, STATS).get_json()["source"] == "fallback"
+    assert len(calls) == 1
+
+
+def test_each_copy_request_logs_source_and_problem_count_without_content(client, monkeypatch, capsys):
+    monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: fallback_copy(s))
+    post(client, STATS)
+    out = capsys.readouterr().out
+    assert '"event": "copy"' in out and '"source": "claude"' in out
+    assert "Lunch @ Chou" not in out
+
+
+def test_anthropic_client_has_short_timeout_and_one_retry(monkeypatch):
+    from api import _claude_copy
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(_claude_copy, "_client", None)
+    c = _claude_copy._get_client()
+    assert c.timeout == 20 and c.max_retries == 1
