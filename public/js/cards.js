@@ -1,12 +1,12 @@
 // Card model + DOM render. Copy text arrives with placeholders; names fill in here, locally.
 export const CARD_ORDER = [
   "cover", "class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-  "top_classmate", "career_genre", "cohort", "dlp", "share",
+  "top_classmate", "career_genre", "partiful", "cohort", "dlp", "share",
 ];
 
 const FIELD_WORDS = {
   class_hours: "CLASS", coffee_chats: "COFFEE", busiest_week: "GRIND", latest_night: "LATE",
-  b2b_streak: "BACK2BACK", top_classmate: "BESTIE", career_genre: "CAREER", cohort: "COHORT",
+  b2b_streak: "BACK2BACK", top_classmate: "BESTIE", career_genre: "CAREER", partiful: "PARTY", cohort: "COHORT",
   dlp: "DLP", share: "GO BEARS",
 };
 

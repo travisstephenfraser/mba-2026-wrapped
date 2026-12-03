@@ -28,6 +28,8 @@ No other braces.
 sticker: 1-4 words, ALL CAPS.
 - cohort.match: which cohort's energy the year matches (may differ from the student's own cohort, for the joke).
 - dlp.principle: the one Defining Leadership Principle the year most embodies; the body says why in one line.
+- partiful (if present): Partiful events that reached their Google Calendar; hosted = ones they organized. Party-animal \
+energy, never judgy about who partied less.
 - share.promotion: a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""
 
 

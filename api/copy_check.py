@@ -2,9 +2,9 @@
 import re
 
 CARD_IDS = ["cover", "class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-            "top_classmate", "career_genre", "cohort", "dlp", "share"]
+            "top_classmate", "career_genre", "partiful", "cohort", "dlp", "share"]
 STAT_CARDS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-              "top_classmate", "career_genre"}
+              "top_classmate", "career_genre", "partiful"}
 REQUIRED_CARDS = ("cover", "share")
 FIELDS = ("kicker", "headline", "body", "sticker")
 DLPS = ["Question the Status Quo", "Confidence Without Attitude", "Students Always", "Beyond Yourself"]

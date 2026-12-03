@@ -104,3 +104,21 @@ export function b2bStreak(events, tz) {
   }
   return best;
 }
+
+const PARTIFUL_LINK = /partiful\.com\/e\//i;
+const PARTIFUL_WORD = /partiful/i;
+
+// Partiful has no API; its events show up on Google Calendar with an RSVP link. Descriptions are only
+// pattern-tested here and never leave the browser. Parties can be all-day or long, so no 4 h cap.
+export function partifulEvents(events) {
+  let total = 0;
+  let hosted = 0;
+  for (const e of events) {
+    if (e.selfResponse === "declined") continue;
+    const hit = PARTIFUL_LINK.test(e.description || "") || PARTIFUL_WORD.test(e.summary || "") || PARTIFUL_WORD.test(e.location || "");
+    if (!hit) continue;
+    total += 1;
+    if (e.organizerSelf) hosted += 1;
+  }
+  return { events: total, hosted };
+}

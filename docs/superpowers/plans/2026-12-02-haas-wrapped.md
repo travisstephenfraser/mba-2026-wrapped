@@ -21,7 +21,7 @@
 - Colors: `#003057` Haas Blue, `#FDB515` California Gold, `#FFFFFF`, `#F2F2F2` paper, `#808080`, `#434545` text. Text only in brand AA pairings.
 - Fonts: Barlow (headlines), Barlow Condensed (display field, labels, stickers), Inter (body); fallback Arial, Helvetica.
 - No Haas/Berkeley logo. Footer on every screen: `Unofficial, student-made. Not affiliated with or endorsed by UC Berkeley Haas.`
-- Card order: cover, class_hours, coffee_chats, busiest_week, latest_night, b2b_streak, top_classmate, career_genre, cohort, dlp, share.
+- Card order: cover, class_hours, coffee_chats, busiest_week, latest_night, b2b_streak, top_classmate, career_genre, partiful, cohort, dlp, share.
 - `COHORTS = ["Axe","Blue","Gold","Oski","EWMBA",null]`. Tone: tongue-in-cheek Berkeley/Haas (Oski, cohorts, Chou Hall), never mean.
 - `EMAIL_RE = /[\w.+-]+@[\w-]+(\.[\w-]+)+/` (same pattern in Python) for stripping and rejecting.
 - A card whose stat is missing, zero, or failed a guard is dropped, never shown as 0.
@@ -113,6 +113,18 @@ Rules pinned by spec: a class = `recurring && (summary matches /\b(MBA|EWMBA|UGB
 - [ ] **Step 3:** Implement. Use `Intl.DateTimeFormat(…, {timeZone: tz})` parts for local dates/times; no date library.
 - [ ] **Step 4:** Tests pass. Commit `feat: calendar stats`.
 
+### Task 2b: Partiful stat (added 2026-12-02)
+
+**Files:** Modify `public/js/stats/calendar.js`, `public/js/stats/index.js`, `api/copy_check.py`, `api/templates.py`, `api/index.py`, `public/js/cards.js`; tests in `tests/js/calendar.test.mjs`, `tests/js/build-stats.test.mjs`, `tests/py/test_copy_check.py`
+
+**Interfaces:**
+- `Event` gains `description: string` and `organizerSelf: bool` (Task 7 maps `description` and `organizer.self`).
+- `partifulEvents(events) -> {events: number, hosted: number}` — match `/partiful\.com\/e\//i` on description or `/partiful/i` on summary/location; exclude declined; all-day and long events count.
+- `PublicStats.partiful?: {events: number, hosted: number}`; card id `partiful` after `career_genre`.
+
+- [ ] Tests: link in description counts; "(Check Partiful)" title counts; declined excluded; 5-hour all-day party counts; hosted = organizerSelf; description text never appears in `public` (privacy); `partiful` absent + dropped when 0; Python: `partiful` card flagged when stat absent, fallback passes validation.
+- [ ] Implement, pass, commit `feat: partiful stat`.
+
 ### Task 3: People stats and guards
 
 **Files:** Create `public/js/stats/people.js`, `public/js/stats/domains.js`, `tests/js/people.test.mjs`
@@ -171,7 +183,7 @@ Each stat is computed in its own try/catch; a throw, null, or 0 omits the key an
 
 **Interfaces:**
 - Produces:
-  - `CARD_IDS = ["cover","class_hours","coffee_chats","busiest_week","latest_night","b2b_streak","top_classmate","career_genre","cohort","dlp","share"]`
+  - `CARD_IDS = ["cover","class_hours","coffee_chats","busiest_week","latest_night","b2b_streak","top_classmate","career_genre","partiful","cohort","dlp","share"]`
   - `copy["cohort"]["match"] in ["Axe","Blue","Gold","Oski"]`
   - `Copy = dict[card_id, {"kicker": str, "headline": str, "body": str, "sticker": str}]` plus `copy["dlp"]["principle"] in DLPS` and `copy["share"]["promotion"]: str`
   - `DLPS = ["Question the Status Quo","Confidence Without Attitude","Students Always","Beyond Yourself"]`

@@ -1,5 +1,5 @@
 // Splits stats into what may leave the browser (public) and what fills placeholders locally (private).
-import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable } from "./calendar.js";
+import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable, partifulEvents } from "./calendar.js";
 import { topClassmate, careerGenre } from "./people.js";
 
 export const EMAIL_RE = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
@@ -63,6 +63,11 @@ export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = nu
     const g = careerGenre(events, sent, coffee.events);
     g.topCompanies.forEach((c, i) => { priv[`company_${i + 1}`] = c; });
     return { genre: g.genre, share_pct: Math.round(g.share * 100) };
+  });
+
+  attempt("partiful", () => {
+    const p = partifulEvents(events);
+    return p.events > 0 ? p : null;
   });
 
   pub.totals = {

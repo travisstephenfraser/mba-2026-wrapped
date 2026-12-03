@@ -65,3 +65,19 @@ test("public stats use snake_case shapes the copy API expects", () => {
   assert.equal(typeof r.public.career_genre.share_pct, "number");
   assert.equal(r.public.cohort, "Gold");
 });
+
+test("partiful counts go public but descriptions never do", () => {
+  const p = at("20", "20", 120, { summary: "Pregame" });
+  p.description = "SECRET-DESC details at https://partiful.com/e/EXAMPLEaaaa1111bbbb";
+  p.organizerSelf = true;
+  const r = buildStats({ ...base, events: [...fixture(), p], sent });
+  assert.deepEqual(r.public.partiful, { events: 1, hosted: 1 });
+  assert.equal(JSON.stringify(r.public).includes("SECRET-DESC"), false);
+  assert.equal(JSON.stringify(r.public).includes("partiful.com"), false);
+});
+
+test("no partiful events means the card is dropped", () => {
+  const r = buildStats({ ...base, events: fixture(), sent });
+  assert.equal("partiful" in r.public, false);
+  assert.ok(r.dropped.some((d) => d.card === "partiful"));
+});

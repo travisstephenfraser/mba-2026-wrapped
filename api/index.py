@@ -20,7 +20,7 @@ from api.copy_check import EMAIL_RE, validate_copy
 from api.templates import fallback_copy
 
 PUBLIC_KEYS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-               "top_classmate", "career_genre", "totals", "cohort", "titles"}
+               "top_classmate", "career_genre", "partiful", "totals", "cohort", "titles"}
 RATE_LIMIT, RATE_WINDOW = 10, 60.0
 _hits: dict[str, deque] = defaultdict(deque)
 

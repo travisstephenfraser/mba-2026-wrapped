@@ -47,6 +47,11 @@ def fallback_copy(s: dict) -> dict:
         g = s["career_genre"]
         c["career_genre"] = _card("Your career genre", g["genre"].title(),
                                   f"{_n(g['share_pct'])}% of your outside world, by the calendar.", "YOUR GENRE")
+    if "partiful" in s:
+        p = s["partiful"]
+        hosted = f" You hosted {_n(p['hosted'])}." if p.get("hosted") else ""
+        c["partiful"] = _card("Your social calendar, Partiful edition", f"{_n(p['events'])} Partiful events",
+                              f"Oski approves.{hosted}", "PARTIFUL ANIMAL")
     match = s.get("cohort") if s.get("cohort") in COHORT_MATCHES else "Oski"
     c["cohort"] = _card("Cohort energy", f"Spiritually, you're {match}", "The calendar has spoken.",
                         "COHORT ENERGY", match=match)

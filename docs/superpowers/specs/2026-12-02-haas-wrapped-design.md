@@ -100,6 +100,12 @@ organizer. *(builder-check call)*
 8. **Career genre** — external domains from calendar attendees and sent-mail recipients only (signals
    of engagement, not inbound recruiter spam), bucketed into consulting / tech / finance (IB, PE, VC) /
    other, via a hand-built domain → bucket map; genre = largest share.
+8b. **Partiful animal** — 2026 calendar events with a `partiful.com/e/` link in the description or
+   "partiful" in the title/location, split into hosted (user is organizer) and the rest. Declined
+   events excluded; all-day and long events count (a party is a party). Descriptions are pattern-
+   checked in the browser only and never leave it; only the two counts do. Card and onboarding say
+   it only sees Partiful events that reached Google Calendar. (Partiful has no official API; the
+   unofficial one needs users to paste a session token, which is out.) *(added 2026-12-02 per Travis)*
 9a. **Cohort energy** — Claude picks which cohort's vibe the year matches (may differ from the
    self-reported one, for the joke).
 9. **Your Defining Leadership Principle** — Claude maps the stats profile to one of Question the
@@ -114,6 +120,7 @@ One screen, plain language, checkbox to continue:
 - Where it goes: stats are computed in your browser. Calendar event titles (emails removed) and
   totals go to Claude (Anthropic's API) once to write your cards. We store nothing; your Google
   access is revoked when the wrap is done.
+- Partiful: we only see Partiful events that made it onto your Google Calendar.
 - Limits: unofficial student project, not endorsed by Haas; heuristics can miscount; Google shows an
   "unverified app" warning; capped at 100 students (if External).
 - Optional cohort picker: Axe / Blue / Gold / Oski / EWMBA / Prefer not to say.

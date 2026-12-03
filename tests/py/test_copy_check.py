@@ -90,3 +90,13 @@ def test_fallback_is_deterministic_and_uses_known_principle():
     a, b = fallback_copy(_copy.deepcopy(FULL)), fallback_copy(_copy.deepcopy(FULL))
     assert a == b
     assert a["dlp"]["principle"] in DLPS
+
+
+def test_partiful_card_needs_its_stat_and_fallback_covers_it():
+    c = good_copy()
+    c["partiful"] = card("3 Partiful events")
+    assert any("partiful" in p for p in validate_copy(c, MINIMAL))
+    s = {**FULL, "partiful": {"events": 14, "hosted": 2}}
+    fb = fallback_copy(s)
+    assert "partiful" in fb
+    assert validate_copy(fb, s) == []
