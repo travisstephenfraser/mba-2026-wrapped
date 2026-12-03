@@ -79,14 +79,19 @@ export function topClassmate(events, sent, selfEmail, opts = {}) {
   return best;
 }
 
-export function careerGenre(events, sent, coffeeEvents) {
+// External domains the user actually dealt with: attended small meetings and sent mail, once per event/message.
+export function externalDomains(events, sent) {
   const domains = [];
   for (const e of events) {
     if (!attending(e) || (e.attendees || []).length > MAX_MEETING) continue; // declined or mass invites say nothing about you
     for (const d of new Set(others(e).map((a) => domainOf(a.email)))) domains.push(d);
   }
   for (const m of sent || []) for (const d of new Set(recipients(m).map(domainOf))) domains.push(d);
-  const ext = domains.filter(isExternal);
+  return domains.filter(isExternal);
+}
+
+export function careerGenre(events, sent, coffeeEvents) {
+  const ext = externalDomains(events, sent);
   if (ext.length === 0) throw new DegenerateStatError("no external domains");
 
   const counts = { consulting: 0, tech: 0, finance: 0 };

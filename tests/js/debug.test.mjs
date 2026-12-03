@@ -71,3 +71,10 @@ test("calibrationReport groups coffee chats and partiful events by title", () =>
   assert.deepEqual(r.partifulByTitle, [{ title: "Spring Fling", count: 1 }]);
   assert.ok(Array.isArray(r.classDiagnosis));
 });
+
+test("calibrationReport lists top external domains with bucket and how it was classified", () => {
+  const m = (email) => ev({ start: "2026-03-02T10:00:00-08:00", end: "2026-03-02T11:00:00-08:00", attendees: [who(email)] });
+  const r = calibrationReport({ events: [m("a@acme.ai"), m("b@acme.ai"), m("c@mckinsey.com"), m("d@bakery.com")], sent: [], selfEmail: ME, tz: LA, dropped: [] });
+  assert.deepEqual(r.domains[0], { domain: "acme.ai", count: 2, bucket: "tech", via: "pattern" });
+  assert.ok(r.domains.some((d) => d.domain === "bakery.com" && d.via === "unknown"));
+});

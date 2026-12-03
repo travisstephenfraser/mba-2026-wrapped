@@ -1,6 +1,7 @@
 // ?debug=1 calibration view. Renders the user's own events in their own browser; nothing here is posted.
 import { countable, classEvents, classDiagnosis, coffeeChats, busiestWeek, localDateOf, weekKey, isPartiful } from "./stats/calendar.js";
-import { classmateScores } from "./stats/people.js";
+import { classmateScores, externalDomains } from "./stats/people.js";
+import { classifyDomain } from "./stats/domains.js";
 import { jargonCounts } from "./stats/jargon.js";
 import { jargonTexts } from "./stats/index.js";
 
@@ -37,7 +38,11 @@ export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
   let candidates = [];
   try { candidates = classmateScores(events, sent || [], selfEmail).slice(0, 5); } catch { /* shown as empty */ }
   const jargon = jargonCounts(jargonTexts(events, sent));
-  return { jargon, classByMonth, coffeeByMonth, coffeeByTitle, partifulByTitle, classDiagnosis: diagnosis,
+  const dCount = new Map();
+  for (const d of externalDomains(events, sent)) dCount.set(d, (dCount.get(d) || 0) + 1);
+  const domains = [...dCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20)
+    .map(([domain, count]) => ({ domain, count, ...classifyDomain(domain) }));
+  return { domains, jargon, classByMonth, coffeeByMonth, coffeeByTitle, partifulByTitle, classDiagnosis: diagnosis,
     busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, dropped };
 }
 
@@ -81,6 +86,8 @@ export function renderDebug(root, report, onContinue) {
       report.classDiagnosis.map((g) => [g.title, g.counted ? "yes" : "no", g.sessions, g.weeks, g.hours, g.reason])));
   wrap.append(el("h2", "Coffee chats & meetings by title"), table(["title", "count"], report.coffeeByTitle.map((r) => [r.title, r.count])));
   wrap.append(el("h2", "Business-speak (email subjects + calendar titles)"), table(["phrase", "count"], report.jargon.map((r) => [r.phrase, r.count])));
+  wrap.append(el("h2", "Top outside domains (career genre input)"),
+    table(["domain", "count", "bucket", "how"], report.domains.map((d) => [d.domain, d.count, d.bucket, d.via])));
   wrap.append(el("h2", "Partiful events by title"), table(["title", "count"], report.partifulByTitle.map((r) => [r.title, r.count])));
   wrap.append(el("h2", "Class hours by month"),
     table(["month", "hours", "events"], Object.entries(report.classByMonth).sort().map(([m, v]) => [m, v.hours, v.events.length])));

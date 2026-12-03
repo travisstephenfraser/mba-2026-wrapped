@@ -45,7 +45,7 @@ test("F7: a winner needs a minimum score of 3", () => {
 
 test("F8: genre is the largest named bucket, not 'other', with a minimum share", () => {
   const events = [meet("a@mckinsey.com"), meet("b@bain.com"), meet("c@bcg.com"),
-    ...["x1.io", "x2.io", "x3.io", "x4.io", "x5.io", "x6.io", "x7.io"].map((d) => meet(`p@${d}`))];
+    ...["x1.com", "x2.com", "x3.com", "x4.com", "x5.com", "x6.com", "x7.com"].map((d) => meet(`p@${d}`))];
   const r = careerGenre(events, null, []);
   assert.equal(r.genre, "consulting");
   assert.equal(r.share, 0.3);
@@ -65,4 +65,23 @@ test("F8: declined events, >8-attendee events, and shared-calendar addresses are
 test("F8: company display names are proper", () => {
   const coffee = [meet("a@mckinsey.com"), meet("b@mckinsey.com"), meet("c@goldmansachs.com"), meet("d@bcg.com")];
   assert.deepEqual(careerGenre(coffee, null, coffee).topCompanies, ["McKinsey", "BCG", "Goldman Sachs"]);
+});
+
+import { classifyDomain } from "../../public/js/stats/domains.js";
+
+test("domains: known list first, then TLD/name patterns, else other", () => {
+  assert.deepEqual(classifyDomain("mckinsey.com"), { bucket: "consulting", via: "list" });
+  assert.deepEqual(classifyDomain("acme.ai"), { bucket: "tech", via: "pattern" });
+  assert.deepEqual(classifyDomain("getfoo.io"), { bucket: "tech", via: "pattern" });
+  assert.deepEqual(classifyDomain("redwoodcapital.com"), { bucket: "finance", via: "pattern" });
+  assert.deepEqual(classifyDomain("northventures.vc"), { bucket: "finance", via: "pattern" });
+  assert.deepEqual(classifyDomain("bayconsulting.com"), { bucket: "consulting", via: "pattern" });
+  assert.deepEqual(classifyDomain("bakery.com"), { bucket: "other", via: "unknown" });
+});
+
+test("career genre uses pattern-classified domains", () => {
+  const events = ["a.ai", "b.io", "c.dev", "x1.com", "x2.com", "x3.com", "x4.com", "x5.com"].map((d) => meet(`p@${d}`));
+  const r = careerGenre(events, null, []);
+  assert.equal(r.genre, "tech");
+  assert.equal(r.share, 0.38);
 });

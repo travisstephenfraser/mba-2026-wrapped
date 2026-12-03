@@ -12,14 +12,27 @@ export const INTERNAL_RE = /(^|\.)berkeley\.edu$/i;
 
 export const domainOf = (email) => String(email).split("@")[1]?.toLowerCase() || "";
 
-export function bucketFor(domain) {
-  const parts = domain.split(".");
+// Unknown domains fall back to patterns; a hand-built list can't cover every student's world
+// (Travis's run: only 6% of outside domains were on the list, 2026-12-02).
+const FINANCE_NAME = /capital|ventures?|\bvc\b|partners|invest|fund|equity|asset|securities|bank/i;
+const CONSULT_NAME = /consult|advisory|advisors/i;
+const TECH_TLD = /\.(ai|io|dev|app|tech|so|xyz)$/i;
+const FINANCE_TLD = /\.(vc|capital|fund|partners|ventures)$/i;
+
+export function classifyDomain(domain) {
+  const parts = domain.toLowerCase().split(".");
   for (let i = 0; i < parts.length - 1; i++) {
     const d = parts.slice(i).join(".");
-    if (BUCKETS[d]) return BUCKETS[d];
+    if (BUCKETS[d]) return { bucket: BUCKETS[d], via: "list" };
   }
-  return "other";
+  const name = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+  if (FINANCE_TLD.test(domain) || FINANCE_NAME.test(name)) return { bucket: "finance", via: "pattern" };
+  if (CONSULT_NAME.test(name)) return { bucket: "consulting", via: "pattern" };
+  if (TECH_TLD.test(domain)) return { bucket: "tech", via: "pattern" };
+  return { bucket: "other", via: "unknown" };
 }
+
+export const bucketFor = (domain) => classifyDomain(domain).bucket;
 
 const NOT_A_COMPANY = /calendar\.google\.com$|resource\.calendar|googlegroups\.com$|\.edu$/i;
 
