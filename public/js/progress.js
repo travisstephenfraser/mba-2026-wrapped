@@ -28,6 +28,22 @@ export function etaText(sec) {
   return `about ${Math.round(sec / 60)} minutes left`;
 }
 
+// Elapsed time with hidden stretches left out: a phone that slept for five minutes read nothing in them,
+// so counting them would make the measured rate (and the ETA) wildly pessimistic.
+export function pauseAwareClock({ now = Date.now, doc = globalThis.document } = {}) {
+  let start = now();
+  let paused = 0;
+  let hiddenAt = doc?.visibilityState === "hidden" ? now() : null;
+  doc?.addEventListener?.("visibilitychange", () => {
+    if (doc.visibilityState === "hidden") hiddenAt ??= now();
+    else if (hiddenAt !== null) { paused += now() - Math.max(hiddenAt, start); hiddenAt = null; }
+  });
+  return {
+    elapsed() { return now() - start - paused - (hiddenAt !== null ? now() - Math.max(hiddenAt, start) : 0); },
+    reset() { start = now(); paused = 0; if (hiddenAt !== null) hiddenAt = start; },
+  };
+}
+
 function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -42,21 +58,22 @@ export function createProgress(root) {
   const fill = el("div", "progress-fill");
   track.append(fill);
   const detail = el("p", "body progress-detail", "Getting started…");
-  box.append(el("span", "kicker", "Wrapping your 2026"), quip, track, detail);
+  const stay = el("p", "ob-note progress-stay", "Keep this screen open. Phones pause the scan when they lock or you switch apps.");
+  box.append(el("span", "kicker", "Wrapping your 2026"), quip, track, detail, stay);
   root.replaceChildren(box);
   let q = 0;
   const timer = setInterval(() => { quip.textContent = quipAt(++q); }, 3500);
-  let phaseStart = Date.now();
+  const clock = pauseAwareClock();
   return {
     phase(label, { indeterminate = false } = {}) {
-      phaseStart = Date.now();
+      clock.reset();
       track.classList.toggle("indeterminate", indeterminate);
       detail.textContent = label;
     },
     update(label, done, total, tailSec = 15) {
       track.classList.remove("indeterminate");
       fill.style.width = `${total ? Math.min(100, (done / total) * 100) : 0}%`;
-      const eta = etaText(etaSeconds({ done, total, elapsedMs: Date.now() - phaseStart, tailSec }));
+      const eta = etaText(etaSeconds({ done, total, elapsedMs: clock.elapsed(), tailSec }));
       detail.textContent = `${label}: ${done.toLocaleString()} of ${total.toLocaleString()} · ${eta}`;
     },
     writing() {
