@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildStats, EMAIL_RE } from "../../public/js/stats/index.js";
+import { ev, who } from "./fixtures/events.mjs";
+
+const ME = "me@berkeley.edu";
+const base = { selfEmail: ME, firstName: "Travis", tz: "America/Los_Angeles", cohort: "Gold" };
+const at = (d, h, mins, extra = {}) => ev({ start: `2026-03-${d}T${h}:00:00-08:00`, end: new Date(Date.parse(`2026-03-${d}T${h}:00:00-08:00`) + mins * 60000).toISOString(), ...extra });
+
+function fixture() {
+  return [
+    at("02", "09", 90, { summary: "MBA 205 Leading People", recurring: true }),
+    at("03", "10", 30, { summary: "Coffee w/ a@mckinsey.com", attendees: [who("a@mckinsey.com")] }),
+    at("04", "11", 60, { summary: "Case prep", attendees: [who("ana.lee@berkeley.edu"), who("b@bain.com")] }),
+    at("05", "12", 30, { summary: "Catch up", attendees: [who("ana.lee@berkeley.edu")] }),
+  ];
+}
+const sent = [{ date: "2026-03-01T00:00:00Z", to: ["ana.lee@berkeley.edu"], cc: [] }];
+
+test("public stats carry no emails, company domains, or classmate name outside titles", () => {
+  const r = buildStats({ ...base, events: fixture(), sent });
+  const { titles, ...rest } = r.public;
+  const s = JSON.stringify(r.public);
+  assert.equal(EMAIL_RE.test(s), false);
+  assert.equal(/mckinsey\.com|bain\.com/.test(JSON.stringify(rest)), false);
+  assert.equal(/Ana/i.test(JSON.stringify(rest)), false);
+  assert.ok(titles.includes("Coffee w/"));
+  assert.equal(r.private.top_classmate, "Ana");
+  assert.equal(r.private.company_1, "Mckinsey");
+});
+
+test("titles are deduped and capped at 300", () => {
+  const events = Array.from({ length: 400 }, (_, i) => at("10", "09", 30, { summary: `Thing ${i % 350}` }));
+  const r = buildStats({ ...base, events, sent: [] });
+  assert.equal(r.public.titles.length, 300);
+  assert.equal(new Set(r.public.titles).size, 300);
+});
+
+test("declined events contribute no titles", () => {
+  const r = buildStats({ ...base, events: [at("10", "09", 30, { summary: "Skipped thing", selfResponse: "declined" })], sent: [] });
+  assert.deepEqual(r.public.titles, []);
+});
+
+test("no classes means class_hours is absent and recorded as dropped", () => {
+  const events = fixture().filter((e) => !e.recurring);
+  const r = buildStats({ ...base, events, sent });
+  assert.equal("class_hours" in r.public, false);
+  assert.ok(r.dropped.some((d) => d.card === "class_hours"));
+});
+
+test("sent=null drops top_classmate but keeps career_genre", () => {
+  const r = buildStats({ ...base, events: fixture(), sent: null });
+  assert.equal("top_classmate" in r.public, false);
+  assert.deepEqual(r.dropped.find((d) => d.card === "top_classmate"), { card: "top_classmate", reason: "gmail_not_granted" });
+  assert.ok(r.public.career_genre);
+  assert.equal(r.public.totals.sent_emails, null);
+});
+
+test("public stats use snake_case shapes the copy API expects", () => {
+  const r = buildStats({ ...base, events: fixture(), sent });
+  assert.equal(r.public.class_hours, 1.5);
+  assert.equal(r.public.coffee_chats, 2);
+  assert.deepEqual(Object.keys(r.public.busiest_week).sort(), ["hours", "week_of"]);
+  assert.deepEqual(Object.keys(r.public.latest_night).sort(), ["date", "end_local"]);
+  assert.equal(typeof r.public.career_genre.share_pct, "number");
+  assert.equal(r.public.cohort, "Gold");
+});
