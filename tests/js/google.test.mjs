@@ -94,3 +94,18 @@ test("fetchSentHeaders gives up after 5 retries and skips that message", async (
   const sent = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep });
   assert.deepEqual(sent, []);
 });
+
+test("Google errors name the API and Google's reason", async () => {
+  const fetchImpl = async () => ({
+    ok: false, status: 403,
+    json: async () => ({ error: { code: 403, message: "Gmail API has not been used in project 728 before or it is disabled.",
+      errors: [{ reason: "accessNotConfigured" }], status: "PERMISSION_DENIED" } }),
+  });
+  await assert.rejects(fetchSentHeaders("tok", { fetchImpl, sleep: noSleep }),
+    (e) => e.status === 403 && /Gmail/.test(e.message) && /accessNotConfigured/.test(e.message) && /has not been used/.test(e.message));
+});
+
+test("Calendar errors are labeled Calendar", async () => {
+  const fetchImpl = async () => ({ ok: false, status: 403, json: async () => ({ error: { message: "nope", errors: [{ reason: "forbidden" }] } }) });
+  await assert.rejects(fetchCalendarEvents("tok", { fetchImpl, sleep: noSleep }), (e) => /Calendar/.test(e.message) && /forbidden/.test(e.message));
+});

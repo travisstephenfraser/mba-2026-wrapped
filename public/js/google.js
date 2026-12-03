@@ -16,7 +16,14 @@ async function getJSON(url, token, { fetchImpl, sleep }) {
     if (r.ok) return r.json();
     const retryable = r.status === 429 || r.status >= 500;
     if (!retryable || attempt >= MAX_RETRIES) {
-      const err = new Error(`google ${r.status}`);
+      let detail = "";
+      try {
+        const body = await r.json();
+        const reason = body?.error?.errors?.[0]?.reason || body?.error?.status || "";
+        detail = [reason, body?.error?.message].filter(Boolean).join(": ");
+      } catch { /* non-JSON error body */ }
+      const api = url.startsWith(GMAIL) ? "Gmail" : url.startsWith(CAL) ? "Calendar" : "Google";
+      const err = new Error(`${api} ${r.status}${detail ? ` (${detail})` : ""}`);
       err.status = r.status;
       throw err;
     }
