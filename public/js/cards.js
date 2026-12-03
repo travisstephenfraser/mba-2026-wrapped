@@ -138,6 +138,7 @@ export function render(root, cards, priv, pub = {}, copy = {}) {
 
     const old = deck.firstChild;
     if (old && dir) {
+      old.classList.remove("enter"); // .card.enter would otherwise outrank the turn animation (2nd turn onward)
       old.classList.add("curl-out");
       const drop = () => old.remove();
       old.addEventListener("animationend", drop, { once: true });
