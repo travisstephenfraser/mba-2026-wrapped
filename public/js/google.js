@@ -5,7 +5,7 @@ const YEAR_START = "2026-01-01";
 const SKIP_CAL = /#holiday|#contacts|#weeknum/;
 const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime"]);
 const EMAIL_G = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const MAX_IN_FLIGHT = 10;
+const MAX_IN_FLIGHT = 5; // Gmail answers 403 rateLimitExceeded when too many reads are in flight (10 bounced ~38%, 2026-12-02)
 const MAX_RETRIES = 5;
 const MIN_INTERVAL_MS = 25; // <= 40 message reads/s, under Gmail's ~50/s per-user limit
 // Gmail reports per-user throttling as 403 with these reasons, not only as 429.

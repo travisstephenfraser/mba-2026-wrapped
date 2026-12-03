@@ -68,7 +68,7 @@ test("fetchSentHeaders retries 429 with backoff and reports increasing progress"
   assert.equal(progress.at(-1), 2);
 });
 
-test("fetchSentHeaders pages ids and caps concurrency at 10", async () => {
+test("fetchSentHeaders pages ids and caps concurrency at 5", async () => {
   let lists = 0, inFlight = 0, maxInFlight = 0, gets = 0;
   const fetchImpl = async (url) => {
     if (url.includes("/messages?")) {
@@ -86,7 +86,7 @@ test("fetchSentHeaders pages ids and caps concurrency at 10", async () => {
   assert.equal(lists, 3);
   assert.equal(gets, 1200);
   assert.equal(sent.length, 1200);
-  assert.ok(maxInFlight <= 10, `max in flight ${maxInFlight}`);
+  assert.ok(maxInFlight <= 5, `max in flight ${maxInFlight}`);
 });
 
 test("fetchSentHeaders gives up after 5 retries and skips that message", async () => {
