@@ -43,7 +43,8 @@ def test_wrong_number_twice_falls_back(client, monkeypatch):
 
     monkeypatch.setattr(idx, "generate_copy", bad)
     body = post(client, STATS).get_json()
-    assert body["source"] == "fallback"
+    assert body["source"] == "mixed"  # only the card with the number falls back
+    assert body["copy"]["coffee_chats"] == fallback_copy(STATS)["coffee_chats"]
     assert validate_copy(body["copy"], STATS) == []
     assert len(calls) == 2 and calls[1] and any("digit" in p for p in calls[1])
 
@@ -81,6 +82,16 @@ def test_validator_crash_falls_back_instead_of_500(client, monkeypatch):
         return c
     monkeypatch.setattr(idx, "generate_copy", weird)
     r = post(client, STATS)
+    assert r.status_code == 200 and r.get_json()["source"] == "mixed"
+    assert r.get_json()["copy"]["dlp"] == fallback_copy(STATS)["dlp"]  # the malformed card is replaced, not shown
+
+
+def test_checker_crash_falls_back_instead_of_500(client, monkeypatch):
+    monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: fallback_copy(s))
+    def boom(copy, stats):
+        raise ValueError("checker bug")
+    monkeypatch.setattr(idx, "card_problems", boom)
+    r = post(client, STATS)
     assert r.status_code == 200 and r.get_json()["source"] == "fallback"
 
 
@@ -106,7 +117,7 @@ def test_retry_is_skipped_when_the_first_call_used_the_time_budget(client, monke
         c["coffee_chats"]["headline"] = "43 chats"
         return c
     monkeypatch.setattr(idx, "generate_copy", bad)
-    assert post(client, STATS).get_json()["source"] == "fallback"
+    assert post(client, STATS).get_json()["source"] == "mixed"
     assert len(calls) == 1
 
 
@@ -135,3 +146,27 @@ def test_cr_m6_rate_limiter_forgets_idle_ips(monkeypatch):
     clock[0] += idx.RATE_WINDOW + 1
     idx._rate_limited("9.9.9.9")
     assert len(idx._hits) <= 1
+
+
+def test_career_genre_must_be_a_known_persona(client, monkeypatch):
+    monkeypatch.setattr(idx, "generate_copy", lambda stats, problems=None: fallback_copy(stats))
+    ok = {**STATS, "career_genre": {"genre": "deck_doctor", "share_pct": 58, "runner_up": "garage_genius"}}
+    assert post(client, ok).status_code == 200
+    for bad in ({"genre": "consulting", "share_pct": 58}, {"genre": "deck_doctor", "share_pct": 58, "runner_up": "ceo"},
+                {"genre": "deck_doctor", "share_pct": 58, "runner_up": 3}):
+        assert post(client, {**STATS, "career_genre": bad}).status_code == 400, bad
+
+
+def test_fallback_career_card_riffs_on_the_persona_without_repeating_its_name():
+    # The name is already drawn big above the copy; a headline repeating it read as "The Garage Genius / The Garage Genius".
+    c = fallback_copy({**STATS, "career_genre": {"genre": "spreadsheet_sniper", "share_pct": 40, "runner_up": "garage_genius"}})
+    assert c["career_genre"]["headline"] != "The Spreadsheet Sniper"
+    assert "Superdays" in c["career_genre"]["body"] and "The Garage Genius" in c["career_genre"]["body"]
+
+
+def test_persona_lists_match_between_browser_and_server():
+    # The browser scores personas and the server validates and names them; the two lists must never drift.
+    import pathlib, re
+    from api._personas import PERSONAS
+    js = (pathlib.Path(__file__).resolve().parents[2] / "public/js/stats/archetype.js").read_text()
+    assert dict(re.findall(r'^  (\w+): \{\n    name: "([^"]+)"', js, re.M)) == PERSONAS

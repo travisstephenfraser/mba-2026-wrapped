@@ -39,7 +39,8 @@ Env vars live on Vercel production only. Changing one requires a redeploy. Pipe 
    - The token stays in memory and is revoked after fetching. It never goes to our server.
 3. `public/js/google.js` fetches straight from Google in the browser:
    - **Calendar:** every *selected* calendar. Each event is tagged `ownCalendar` (primary or owner).
-   - **Gmail:** only `in:sent`, with `format=metadata` headers To/Cc/Date/Subject. The body and `snippet` are never kept.
+   - **Gmail:** only `in:sent`. Counts come from Gmail *search*, not reads: the sent total (listing IDs), each jargon phrase (`threads.list` with every variant ORed as `subject:"…"`, so a reply chain counts once), and emails to each top classmate candidate (`{to:x cc:x}`). Only the newest 500 messages are read (`format=metadata`, To/Cc/Date/Subject), for the career persona. The body and `snippet` are never kept. `fetchGmailSignals` reports `failed` parts, and those cards drop.
+   - **Reference path:** `fetchSentHeaders` reads every sent message. Only `?debug=1` runs it, and `debug.js#methodComparison` shows search vs full read per card. That comparison is the calibration for the search path.
    - **Gmail limits:** reads are paced at 25 ms with at most 5 in flight. Gmail returns throttling as **403 `rateLimitExceeded` / `userRateLimitExceeded`** as well as 429, and both are retried with jittered backoff.
    - **Completeness:** a `diag` object records listed, read, failed, statuses and reasons. `isGmailIncomplete` (≥2% failed) drops email-based cards.
 4. `public/js/stats/*` holds the pure stat functions, and `stats/index.js#buildStats` splits the results:
@@ -65,6 +66,8 @@ Env vars live on Vercel production only. Changing one requires a redeploy. Pipe 
   - Meeting stats use `attending()`: not declined, not an unanswered invite, and not a no-response event on a calendar the user doesn't own.
   - Class hours and Partiful use the looser `notDeclined()`, because bCourses and Partiful feeds are subscribed calendars.
 - **Class rule:** the same title on ≥4 distinct weeks, 45 min–6 h sessions, sounds like a class (course code, Haas room code, campus building, or subject word), and doesn't match `NOT_CLASS` (office hours, meeting, club, team, board, info session…). Two series in the same slot count once.
+- **Jargon variants live in one list** (`stats/jargon.js#PHRASES`). It builds both the local pattern and the Gmail query, so add spellings there and never in one place only. Gmail matches whole words, not stems.
+- **Top classmate needs both** shared meetings (calendar) and emails (search counts), per Travis 2026-12-03. **Career persona** (`stats/archetype.js`): five personas scored from company domains and keywords. The ids are duplicated in `api/_personas.py`, and a test keeps the two lists identical.
 - **Partiful has no API.** It's detected from `partiful.com/e/` links in descriptions. There is no "hosted" count: Partiful's "Add to calendar" makes the user the organizer of their copy.
 - **Latest night** uses the event's own time zone only when the user organized the event; otherwise the primary calendar's zone.
 - **Vercel layout:** helper modules in `api/` are underscore-prefixed (`_*.py`) so Vercel doesn't turn each one into a function. `api/index.py` puts the repo root on `sys.path`. Don't add a `/api/(.*)` rewrite to `vercel.json`: Vercel's Flask preset already routes to the app, and a rewrite makes Flask return 404s. `.vercelignore` keeps `.env`, `feed/`, tests and docs out of uploads.

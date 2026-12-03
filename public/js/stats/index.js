@@ -1,7 +1,8 @@
 // Splits stats into what may leave the browser (public) and what fills placeholders locally (private).
 import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable, partifulEvents, attending } from "./calendar.js";
-import { topClassmate, careerGenre } from "./people.js";
-import { jargonCounts } from "./jargon.js";
+import { topClassmate, topClassmateByCounts, topCompanies } from "./people.js";
+import { jargonCounts, jargonFromCounts } from "./jargon.js";
+import { archetype } from "./archetype.js";
 
 // Unicode-aware so josé@berkeley.edu is caught here exactly as Python's \w catches it server-side.
 // Must match a superset of the server's [\w-] domain, or a title passes here and 400s there (x@a_b.com).
@@ -31,7 +32,7 @@ export const nameFromEmail = (email) => {
 // separate one-off events ("Touch base" with two different people) each count.
 const normSubject = (s) => String(s || "").replace(/^\s*((re|fwd?|aw)\s*:\s*)+/i, "").trim().toLowerCase();
 
-export function jargonTexts(events, sent) {
+export function calendarTitleTexts(events) {
   const seriesSeen = new Set();
   const titles = [];
   for (const e of events) {
@@ -43,6 +44,11 @@ export function jargonTexts(events, sent) {
     }
     titles.push(t);
   }
+  return titles;
+}
+
+export function jargonTexts(events, sent) {
+  const titles = calendarTitleTexts(events);
   const subjects = new Map(); // one reply chain ("Re: Quick question" x12) counts once
   for (const m of sent || []) {
     const k = normSubject(m.subject);
@@ -63,9 +69,12 @@ export function cleanTitles(events) {
   return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TITLES).map(([t]) => t);
 }
 
-export function buildStats({ events, sent, selfEmail, firstName, selfName = "", tz, cohort = null, sentIncomplete = false }) {
+// Mail comes one of two ways. `gmail` (search path): signals from fetchGmailSignals, counts by search plus a recent
+// header sample. `sent` (reference path): every sent message's headers, used by ?debug=1 to check the search path.
+export function buildStats({ events, sent = null, gmail = null, selfEmail, firstName, selfName = "", tz, cohort = null, sentIncomplete = false }) {
   const gmailReason = sentIncomplete ? "gmail_incomplete" : "gmail_not_granted";
-  if (sentIncomplete) sent = null; // undercounted mail would make email-based cards quietly wrong
+  if (sentIncomplete) { sent = null; gmail = null; } // undercounted mail would make email-based cards quietly wrong
+  const failed = new Set(gmail?.failed || []);
   const pub = {};
   const priv = { first_name: firstName, top_classmate: null };
   const dropped = [];
@@ -98,27 +107,40 @@ export function buildStats({ events, sent, selfEmail, firstName, selfName = "", 
   });
   attempt("b2b_streak", () => b2bStreak(events, tz));
 
-  if (sent === null) {
+  const classmate = (t) => {
+    priv.top_classmate = t.name || nameFromEmail(t.email);
+    return { shared_meetings: t.sharedMeetings, emails: t.emails };
+  };
+  if (gmail) {
+    if (failed.has("candidates") || !gmail.candidateEmails) dropped.push({ card: "top_classmate", reason: "gmail_incomplete" });
+    else attempt("top_classmate", () => classmate(topClassmateByCounts(events, gmail.candidateEmails, selfEmail, { selfName })));
+  } else if (sent === null) {
     dropped.push({ card: "top_classmate", reason: gmailReason });
   } else {
-    attempt("top_classmate", () => {
-      const t = topClassmate(events, sent, selfEmail, { selfName });
-      priv.top_classmate = t.name || nameFromEmail(t.email);
-      return { shared_meetings: t.sharedMeetings, emails: t.emails };
-    });
+    attempt("top_classmate", () => classmate(topClassmate(events, sent, selfEmail, { selfName })));
   }
 
   attempt("career_genre", () => {
-    const g = careerGenre(events, sent, coffee.events);
-    g.topCompanies.forEach((c, i) => { priv[`company_${i + 1}`] = c; });
-    return { genre: g.genre, share_pct: Math.round(g.share * 100) };
+    topCompanies(coffee.events).forEach((c, i) => { priv[`company_${i + 1}`] = c; });
+    const sample = gmail ? (failed.has("sample") ? [] : gmail.sample) : sent || []; // a broken sample: calendar alone
+    return archetype({ events, sample });
   });
 
-  attempt("jargon", () => {
-    const texts = jargonTexts(events, sent);
-    const top = jargonCounts(texts).slice(0, 5);
-    return top.length && top[0].count >= 2 ? { top, scanned: texts.length } : null;
-  });
+  const jargonCard = (top, scanned) => (top.length && top[0].count >= 2 ? { top: top.slice(0, 5), scanned } : null);
+  if (gmail && (failed.has("phrases") || !gmail.phraseThreads)) {
+    dropped.push({ card: "jargon", reason: "gmail_incomplete" });
+  } else if (gmail) {
+    attempt("jargon", () => {
+      const titleTexts = calendarTitleTexts(events);
+      const top = jargonFromCounts({ titleTexts, subjectCounts: gmail.phraseThreads, subjectTotal: gmail.sentThreadTotal });
+      return jargonCard(top, titleTexts.length + gmail.sentThreadTotal);
+    });
+  } else {
+    attempt("jargon", () => {
+      const texts = jargonTexts(events, sent);
+      return jargonCard(jargonCounts(texts), texts.length);
+    });
+  }
 
   attempt("partiful", () => {
     const p = partifulEvents(events);
@@ -128,7 +150,7 @@ export function buildStats({ events, sent, selfEmail, firstName, selfName = "", 
   pub.totals = {
     events: safe(() => countable(events).length, null),
     meeting_hours: safe(() => meetingHours(events, tz), null),
-    sent_emails: sent === null ? null : sent.length,
+    sent_emails: gmail ? gmail.sentTotal : sent === null ? null : sent.length,
   };
   pub.cohort = cohort;
   pub.titles = safe(() => cleanTitles(events), []);

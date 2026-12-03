@@ -4,6 +4,7 @@ import json
 import anthropic
 
 from api._copy_check import DLPS, COHORT_MATCHES, STAT_CARDS, CARD_IDS
+from api._personas import PERSONAS, MEANINGS
 
 MODEL = "claude-sonnet-5-5"
 
@@ -26,17 +27,25 @@ number is displayed separately right above your text, so write around it ("That'
 No other braces.
 - No email addresses.
 - Write a card only for the card ids in the schema.
-- kicker: a short lead-in tag (under 8 words). headline: big and punchy (under 10 words). body: 1-2 sentences. \
+- kicker: a short lead-in tag (under 8 words). headline: big and punchy (under 10 words). body: 1-2 sentences, 30 words at most (it has to fit on a phone). \
 sticker: 1-4 words, ALL CAPS.
+- The card's value (a name, a phrase, a persona, a principle, a cohort) and its label are already drawn big above your text. \
+The headline must never just repeat them; write a line ABOUT the value instead ("Group project soulmates", not "{top_classmate}").
+- Every body needs one concrete, tongue-in-cheek detail, not a generic line: a theme from their calendar titles, the runner-up \
+phrase in jargon.top, the runner_up persona as a secret side quest, a {company_1} placeholder, how late their latest night ran \
+(in words: "well past midnight", never a time), the month of their busiest week (never a date). Specific beats clever.
 - cohort.match: which cohort's energy the year matches (may differ from the student's own cohort, for the joke).
 - dlp.principle: the one Defining Leadership Principle the year most embodies; the body says why in one line.
 - jargon (if present): business-speak phrases counted from their email subject lines and calendar titles; top[0] is their \
 signature phrase. Roast it lovingly (think consulting-speak bingo); quote the phrase, never invent others.
 - coffee_chats: every real meeting with other people (1:1s, coffee chats, team syncs, check-ins, interviews, coaching, office \
 hours); call it "meetings & coffee chats", never just coffee chats.
+- career_genre (if present): their career persona, named above the text; genre is its id. \
+{personas} Riff on that persona (and the runner_up, if any, as a secret side quest); never say "genre" or the id.
 - partiful (if present): Partiful events that reached their Google Calendar (not proof they went, and never claim they \
 hosted). Party-animal energy, never judgy about who partied less.
 - share.promotion: a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""
+SYSTEM = SYSTEM.replace("{personas}", "Personas: " + "; ".join(f"{k} = {v} ({MEANINGS[k]})" for k, v in PERSONAS.items()) + ".")
 
 
 def _card_schema(extra=None):

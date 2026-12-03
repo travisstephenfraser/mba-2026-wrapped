@@ -5,7 +5,7 @@ import { shareTiles } from "../../public/js/share.js";
 const pub = {
   class_hours: 312.5, coffee_chats: 47, busiest_week: { hours: 61.5, week_of: "2026-10-12" },
   latest_night: { end_local: "01:30", date: "2026-03-04" }, b2b_streak: 6,
-  top_classmate: { shared_meetings: 14, emails: 22 }, career_genre: { genre: "consulting", share_pct: 42 },
+  top_classmate: { shared_meetings: 14, emails: 22 }, career_genre: { genre: "deck_doctor", share_pct: 42, runner_up: null },
   partiful: { events: 59 }, totals: { events: 1104, meeting_hours: 890, sent_emails: 1204 }, cohort: "Gold", titles: [],
 };
 const priv = { first_name: "Travis", top_classmate: "Sam", company_1: "Mckinsey", company_2: "Bain" };
@@ -47,4 +47,9 @@ test("CR-R1: the promotion tile fills {first_name} but never other placeholders"
   assert.equal(tiles[0].big.includes("{"), false);
   assert.ok(tiles[0].big.startsWith("Travis"));
   assert.equal(tiles[0].big.includes("Sam"), false);
+});
+
+test("the career tile names the persona", () => {
+  const tiles = shareTiles({ career_genre: { genre: "garage_genius", share_pct: 51, runner_up: null } }, {}, null);
+  assert.deepEqual([tiles[0].big, tiles[0].label], ["The Garage Genius", "CAREER PERSONA"]);
 });

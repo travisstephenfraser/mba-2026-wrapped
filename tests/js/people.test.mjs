@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { topClassmate, careerGenre, DegenerateStatError } from "../../public/js/stats/people.js";
+import { topClassmate, topCompanies, DegenerateStatError } from "../../public/js/stats/people.js";
+import { archetype } from "../../public/js/stats/archetype.js";
 import { ev, who } from "./fixtures/events.mjs";
 
 const ME = "me@berkeley.edu";
@@ -41,26 +42,26 @@ test("topClassmate throws with no candidates and tolerates sent=null", () => {
   assert.throws(() => topClassmate([], null, ME), DegenerateStatError);
 });
 
-test("careerGenre picks the largest bucket share and ignores internal/personal domains", () => {
+test("archetype ignores internal and personal domains", () => {
   const events = [meet("a@mckinsey.com"), meet("b@bain.com"), meet("c@us.mckinsey.com"), meet("d@google.com"), meet("e@google.com"),
     meet("x@gmail.com"), meet("y@berkeley.edu")];
-  const r = careerGenre(events, null, []);
-  assert.equal(r.genre, "consulting");
-  assert.equal(r.share, 0.6);
+  const r = archetype({ events, sample: [] });
+  assert.equal(r.genre, "deck_doctor");
+  assert.equal(r.share_pct, 60);
+  assert.equal(r.runner_up, "roadmap_whisperer");
 });
 
-test("careerGenre counts sent-mail recipients too", () => {
-  const r = careerGenre([], [sent("a@google.com", "b@apple.com"), sent("c@bain.com")], []);
-  assert.equal(r.genre, "tech");
+test("archetype counts sent-mail recipients too", () => {
+  assert.equal(archetype({ events: [], sample: [sent("a@google.com", "b@apple.com"), sent("c@bain.com"), sent("d@meta.com")] }).genre, "roadmap_whisperer");
 });
 
-test("careerGenre throws when only internal or personal domains appear", () => {
-  assert.throws(() => careerGenre([meet("x@gmail.com"), meet("y@haas.berkeley.edu")], null, []), DegenerateStatError);
+test("archetype throws when only internal or personal domains appear", () => {
+  assert.throws(() => archetype({ events: [meet("x@gmail.com"), meet("y@haas.berkeley.edu")], sample: [] }), DegenerateStatError);
 });
 
-test("careerGenre topCompanies come from coffee-chat attendees, top 3, display-cased", () => {
+test("topCompanies come from coffee-chat attendees, top 3, display-cased", () => {
   const coffee = [meet("a@mckinsey.com"), meet("b@mckinsey.com"), meet("c@bain.com"), meet("d@google.com"), meet("e@stripe.com"), meet("f@stripe.com")];
-  const r = careerGenre(coffee, null, coffee);
-  assert.deepEqual(r.topCompanies.slice(0, 2), ["McKinsey", "Stripe"]);
-  assert.equal(r.topCompanies.length, 3);
+  const r = topCompanies(coffee);
+  assert.deepEqual(r.slice(0, 2), ["McKinsey", "Stripe"]);
+  assert.equal(r.length, 3);
 });

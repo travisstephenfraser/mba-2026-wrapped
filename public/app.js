@@ -1,10 +1,11 @@
 import { cardModels, render } from "./js/cards.js";
 import { getCopy } from "./js/copy.js";
 import { prepareSignIn, revoke, fetchProfile } from "./js/auth.js";
-import { fetchCalendarEvents, fetchSentHeaders, isGmailIncomplete } from "./js/google.js";
+import { fetchCalendarEvents, fetchSentHeaders, fetchGmailSignals } from "./js/google.js";
 import { buildStats } from "./js/stats/index.js";
 import { shareTiles, downloadShare } from "./js/share.js";
-import { calibrationReport, renderDebug } from "./js/debug.js";
+import { calibrationReport, renderDebug, methodComparison } from "./js/debug.js";
+import { classmateCandidates } from "./js/stats/people.js";
 import { createProgress } from "./js/progress.js";
 import { keepAwake } from "./js/awake.js";
 
@@ -87,26 +88,34 @@ async function run(cohort, signer) {
     const { events, tz } = await fetchCalendarEvents(token, {
       onProgress: (n) => progress.phase(`Reading your calendar… ${n.toLocaleString()} events`, { indeterminate: true }),
     });
-    let sent = null;
+    const debug = new URLSearchParams(location.search).has("debug");
+    let gmail = null;
+    let sent = null; // the full read: only under ?debug=1, as the reference the search path is checked against
     const gmailDiag = {};
+    const fullDiag = {};
     let gmailFailed = false;
     if (auth.granted.gmail) {
-      progress.phase("Listing the emails you sent…", { indeterminate: true });
+      progress.phase("Searching the emails you sent…", { indeterminate: true });
       try {
-        sent = await fetchSentHeaders(token, { diag: gmailDiag, onProgress: (n, total) => progress.update("Reading who you emailed", n, total) });
+        const candidates = classmateCandidates(events, profile.email, { selfName: profile.fullName });
+        gmail = await fetchGmailSignals(token, { candidates, diag: gmailDiag,
+          onProgress: (n, total) => progress.update("Searching your sent mail", n, total) });
+        if (debug) {
+          sent = await fetchSentHeaders(token, { diag: fullDiag, onProgress: (n, total) => progress.update("Calibration: reading every sent email", n, total) });
+        }
       } catch {
         gmailFailed = true; // a Gmail list error costs the email cards, not the whole wrap
       }
     }
-    const sentIncomplete = gmailFailed || isGmailIncomplete(gmailDiag);
     await revoke(token);
     token = null;
     progress.writing();
-    const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, selfName: profile.fullName,
-      tz, cohort, sentIncomplete });
+    const stats = buildStats({ events, gmail, selfEmail: profile.email, firstName: profile.firstName, selfName: profile.fullName,
+      tz, cohort, sentIncomplete: gmailFailed });
     const copyPromise = getCopy(stats.public);
-    if (new URLSearchParams(location.search).has("debug")) {
-      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped }), gmailDiag };
+    if (debug) {
+      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped }), gmailDiag,
+        comparison: gmail && sent ? methodComparison({ events, gmail, sent, selfEmail: profile.email, fullDiag }) : null };
       renderDebug(root, report, async () => showDeck(stats.public, stats.private, await copyPromise));
       return;
     }

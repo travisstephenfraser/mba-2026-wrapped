@@ -1,3 +1,5 @@
+import { PHRASES, gmailSubjectQuery } from "./stats/jargon.js";
+
 // Google Calendar + Gmail fetchers. Run in the browser with the user's token; nothing here talks to our server.
 const CAL = "https://www.googleapis.com/calendar/v3";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -126,51 +128,111 @@ export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchI
 const header = (headers, name) => headers.find((h) => h.name.toLowerCase() === name)?.value || "";
 const emails = (s) => (s.match(EMAIL_G) || []).map((x) => x.toLowerCase());
 
-// `diag` (optional) is filled with what actually happened so a partial read can never pass as complete.
-export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {},
-  minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random } = {}) {
-  Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {} });
-  const opts = { fetchImpl, sleep, diag, random };
+export const SENT_Q = "in:sent after:2026/01/01";
+const META = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject";
+
+// Every id matching q, newest first (Gmail lists in reverse date order). 500 per call.
+async function listAll(kind, q, token, opts) {
   const ids = [];
   let pageToken = "";
   do {
-    const q = new URLSearchParams({ q: "in:sent after:2026/01/01", maxResults: "500" });
-    if (pageToken) q.set("pageToken", pageToken);
-    const page = await getJSON(`${GMAIL}/messages?${q}`, token, opts);
-    for (const m of page.messages || []) ids.push(m.id);
+    const p = new URLSearchParams({ q, maxResults: "500" });
+    if (pageToken) p.set("pageToken", pageToken);
+    const page = await getJSON(`${GMAIL}/${kind}?${p}`, token, opts);
+    for (const m of page[kind] || []) ids.push(m.id);
     pageToken = page.nextPageToken || "";
   } while (pageToken);
+  return ids;
+}
 
-  diag.listed = ids.length;
-  const out = [];
+// Runs tasks MAX_IN_FLIGHT at a time with request starts spaced minIntervalMs apart (Gmail's per-user limit).
+async function paced(tasks, { sleep, now, minIntervalMs }) {
   let next = 0;
-  let done = 0;
   let nextAt = 0;
-  const pace = async () => { // shared by all workers: request starts are spaced minIntervalMs apart
+  const pace = async () => {
     const t = now();
     const wait = Math.max(0, nextAt - t);
     nextAt = Math.max(t, nextAt) + minIntervalMs;
     if (wait > 0) await sleep(wait);
   };
-  const meta = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject";
   const worker = async () => {
-    while (next < ids.length) {
-      const id = ids[next++];
+    while (next < tasks.length) {
+      const task = tasks[next++];
       await pace();
-      try {
-        const m = await getJSON(`${GMAIL}/messages/${id}?${meta}`, token, opts);
-        const h = m.payload?.headers || [];
-        const d = new Date(header(h, "date"));
-        // Subject is kept for the local jargon count; m.snippet (body text) is deliberately ignored.
-        out.push({ date: isNaN(d) ? null : d.toISOString(), to: emails(header(h, "to")), cc: emails(header(h, "cc")), subject: header(h, "subject") });
-        diag.read += 1;
-      } catch {
-        diag.failed += 1; // counted; the caller decides whether the read is complete enough to use
-      }
-      done += 1;
-      onProgress(done, ids.length);
+      await task();
     }
   };
-  await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, ids.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, tasks.length) }, worker));
+}
+
+const readHeaderTask = (id, token, opts, out, diag) => async () => {
+  try {
+    const m = await getJSON(`${GMAIL}/messages/${id}?${META}`, token, opts);
+    const h = m.payload?.headers || [];
+    const d = new Date(header(h, "date"));
+    // Subject is kept for local matching; m.snippet (body text) is deliberately ignored.
+    out.push({ date: isNaN(d) ? null : d.toISOString(), to: emails(header(h, "to")), cc: emails(header(h, "cc")), subject: header(h, "subject") });
+    diag.read += 1;
+  } catch {
+    diag.failed += 1; // counted; the caller decides whether the read is complete enough to use
+  }
+};
+
+// Full read of every sent message's headers. The reference method: ?debug=1 compares the search path against it.
+// `diag` (optional) is filled with what actually happened so a partial read can never pass as complete.
+export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {},
+  minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random } = {}) {
+  Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {} });
+  const opts = { fetchImpl, sleep, diag, random };
+  const ids = await listAll("messages", SENT_Q, token, opts);
+  diag.listed = ids.length;
+  const out = [];
+  let done = 0;
+  const tasks = ids.map((id) => async () => {
+    await readHeaderTask(id, token, opts, out, diag)();
+    onProgress(++done, ids.length);
+  });
+  await paced(tasks, { sleep, now, minIntervalMs });
   return out;
+}
+
+// Search path: counts come from Gmail search (exact, a few dozen calls) and only the newest `sampleSize` headers are
+// read, for the career persona. ~40 calls + 500 reads instead of reading every sent message.
+// `failed` names any part that could not be measured, so its card drops instead of showing an undercount.
+export async function fetchGmailSignals(token, { candidates = [], sampleSize = 500, phrases = PHRASES, onProgress = () => {},
+  fetchImpl = fetch, sleep = defaultSleep, diag = {}, minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random } = {}) {
+  Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {}, searches: 0, searchFailed: 0 });
+  const opts = { fetchImpl, sleep, diag, random };
+  const ids = await listAll("messages", SENT_Q, token, opts);
+  const threads = await listAll("threads", SENT_Q, token, opts);
+  const sampleIds = ids.slice(0, sampleSize);
+  diag.listed = sampleIds.length;
+
+  const failed = new Set();
+  const phraseThreads = {};
+  const candidateEmails = {};
+  const sample = [];
+  let done = 0;
+  const total = phrases.length + candidates.length + sampleIds.length;
+  const tick = () => onProgress(++done, total);
+  const count = (kind, q, part, put) => async () => {
+    diag.searches += 1;
+    try { put((await listAll(kind, q, token, opts)).length); } catch { diag.searchFailed += 1; failed.add(part); }
+    tick();
+  };
+  const tasks = [
+    ...phrases.map((p) => count("threads", `${SENT_Q} ${gmailSubjectQuery(p)}`, "phrases", (n) => { phraseThreads[p.phrase] = n; })),
+    ...candidates.map((e) => count("messages", `${SENT_Q} {to:${e} cc:${e}}`, "candidates", (n) => { candidateEmails[e] = n; })),
+    ...sampleIds.map((id) => async () => { await readHeaderTask(id, token, opts, sample, diag)(); tick(); }),
+  ];
+  await paced(tasks, { sleep, now, minIntervalMs });
+  if (isGmailIncomplete(diag)) failed.add("sample");
+  return {
+    sentTotal: ids.length,
+    sentThreadTotal: threads.length,
+    phraseThreads: failed.has("phrases") ? null : phraseThreads,
+    candidateEmails: failed.has("candidates") ? null : candidateEmails,
+    sample,
+    failed: [...failed],
+  };
 }

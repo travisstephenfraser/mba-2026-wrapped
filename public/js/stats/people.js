@@ -1,5 +1,5 @@
 // People-derived stats. Guards throw DegenerateStatError so a bad stat drops its card instead of lying.
-import { INTERNAL_RE, bucketFor, domainOf, isExternal, displayCompany } from "./domains.js";
+import { INTERNAL_RE, domainOf, isExternal, displayCompany } from "./domains.js";
 import { attending } from "./calendar.js";
 
 export class DegenerateStatError extends Error {}
@@ -10,7 +10,6 @@ const LIST_WORDS = /cohort|club|board|noreply|no-reply|bcourses|ftmba|ewmba|anno
 const MAX_MEETING = 8;
 const MAX_RECIPIENTS = 20;
 const MIN_SCORE = 3;
-const MIN_GENRE_SHARE = 0.15;
 
 const others = (e) => (e.attendees || []).filter((a) => !a.self && !a.resource);
 const recipients = (m) => [...(m.to || []), ...(m.cc || [])].map((x) => x.toLowerCase());
@@ -79,6 +78,30 @@ export function topClassmate(events, sent, selfEmail, opts = {}) {
   return best;
 }
 
+// Search path. Candidates are classmates you share meetings with (calendar), most first; their email counts then
+// come from one exact Gmail search each. Needing both is the filter: a classmate you only email, or only sit in
+// meetings with, isn't your partner in crime.
+export const MAX_CANDIDATES = 10;
+
+export function classmateCandidates(events, selfEmail, { selfName = "", limit = MAX_CANDIDATES } = {}) {
+  return classmateScores(events, [], selfEmail, { selfName })
+    .filter((s) => s.sharedMeetings >= 1)
+    .sort((a, b) => b.sharedMeetings - a.sharedMeetings || a.email.localeCompare(b.email))
+    .slice(0, limit)
+    .map((s) => s.email);
+}
+
+export function topClassmateByCounts(events, emailCounts, selfEmail, { selfName = "" } = {}) {
+  const pool = classmateScores(events, [], selfEmail, { selfName })
+    .map((s) => ({ ...s, emails: emailCounts?.[s.email] || 0 }))
+    .filter((s) => s.sharedMeetings >= 1 && s.emails >= 1)
+    .sort((a, b) => (b.sharedMeetings + b.emails) - (a.sharedMeetings + a.emails) || a.email.localeCompare(b.email));
+  const best = pool[0];
+  if (!best) throw new DegenerateStatError("no classmate with both shared meetings and emails");
+  if (best.sharedMeetings + best.emails < MIN_SCORE) throw new DegenerateStatError(`top classmate score below ${MIN_SCORE}`);
+  return best;
+}
+
 // External domains the user actually dealt with: attended small meetings and sent mail, once per event/message.
 export function externalDomains(events, sent) {
   const domains = [];
@@ -90,19 +113,8 @@ export function externalDomains(events, sent) {
   return domains.filter(isExternal);
 }
 
-export function careerGenre(events, sent, coffeeEvents) {
-  const ext = externalDomains(events, sent);
-  if (ext.length === 0) throw new DegenerateStatError("no external domains");
-
-  const counts = { consulting: 0, tech: 0, finance: 0 };
-  for (const d of ext) {
-    const b = bucketFor(d);
-    if (b in counts) counts[b] += 1;
-  }
-  const [genre, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  const share = Math.round((n / ext.length) * 100) / 100;
-  if (share < MIN_GENRE_SHARE) throw new DegenerateStatError(`no clear career genre (top named share ${share})`);
-
+// Company placeholders ({company_1..3}) for the copy: the outside companies you actually had meetings with.
+export function topCompanies(coffeeEvents) {
   const company = new Map();
   for (const e of coffeeEvents || []) {
     for (const d of new Set(others(e).map((a) => domainOf(a.email)))) {
@@ -111,6 +123,5 @@ export function careerGenre(events, sent, coffeeEvents) {
       company.set(name, (company.get(name) || 0) + 1);
     }
   }
-  const topCompanies = [...company.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([name]) => name);
-  return { genre, share, topCompanies };
+  return [...company.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([name]) => name);
 }

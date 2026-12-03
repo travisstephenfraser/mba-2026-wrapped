@@ -1,3 +1,4 @@
+import { ARCHETYPES } from "./stats/archetype.js";
 // Card model + DOM render. Copy text arrives with placeholders; names fill in here, locally.
 export const CARD_ORDER = [
   "cover", "class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
@@ -36,7 +37,11 @@ export function statFor(id, pub, priv, copy) {
     case "top_classmate": return { value: priv?.top_classmate || DEFAULTS.top_classmate,
       label: `${num(pub.top_classmate.shared_meetings)} meetings · ${num(pub.top_classmate.emails)} emails` };
     case "jargon": return { value: `\u201c${pub.jargon.top[0].phrase}\u201d`, label: `${num(pub.jargon.top[0].count)} times` };
-    case "career_genre": return { value: cap(pub.career_genre.genre), label: `${num(pub.career_genre.share_pct)}% of your outside world` };
+    case "career_genre": {
+      const g = pub.career_genre;
+      const runner = ARCHETYPES[g.runner_up]?.name;
+      return { value: ARCHETYPES[g.genre]?.name || cap(g.genre), label: `${num(g.share_pct)}% match${runner ? ` · runner-up: ${runner}` : ""}` };
+    }
     case "partiful": return { value: num(pub.partiful.events), label: "Partiful events on your calendar" };
     case "cohort": return copy?.cohort?.match ? { value: copy.cohort.match, label: "cohort energy" } : null;
     case "dlp": return copy?.dlp?.principle ? { value: copy.dlp.principle, label: "your Defining Leadership Principle" } : null;
@@ -44,16 +49,25 @@ export function statFor(id, pub, priv, copy) {
   }
 }
 
+// The value and label are drawn big above the copy; a headline saying the same thing again reads as a stutter
+// ("Kunal / Kunal"). The server's checker rejects those, and this is the last line of defense.
+const plain = (t) => String(t ?? "").toLowerCase().replace(/[^\p{L}\p{N}{}]+/gu, " ").trim().replace(/^the /, "");
+export function visibleHeadline(stat, headline) {
+  if (!stat) return headline;
+  const h = plain(headline);
+  return h && (h === plain(stat.value) || h === plain(stat.label)) ? null : headline;
+}
+
 const LOCAL = {
-  class_hours: ["Class, actually attended", "Hours in class", "Chou Hall knows your face.", "STUDENTS ALWAYS"],
-  coffee_chats: ["A perfectly normal amount of coffee", "Meetings & coffee chats", "Your calendar has a calendar.", "NETWORKING ATHLETE"],
-  busiest_week: ["The week that tried you", "Your busiest week", "Oski would have taken a nap.", "SURVIVED IT"],
-  latest_night: ["Still on the calendar at", "Your latest night", "Golden Bears are nocturnal, apparently.", "NIGHT OWL"],
-  b2b_streak: ["Back-to-back-to-back", "Meetings in a row", "No bathroom breaks were scheduled.", "IRON BLADDER"],
-  top_classmate: ["Your partner in crime", "{top_classmate}", "Group project soulmates.", "PARTNER IN CRIME"],
-  jargon: ["Your signature move", "Fluent in corporate", "Consultants everywhere salute you.", "SYNERGY"],
-  career_genre: ["Your career genre", "Where your calendar points", "Your outside world, by the calendar.", "YOUR GENRE"],
-  partiful: ["RSVP'd and calendar-blocked", "Partiful events", "Your Google Calendar has seen things.", "PARTIFUL ANIMAL"],
+  class_hours: ["Time spent in Chou Hall", "You actually went to class", "Chou Hall knows your face, your laptop stickers and your favorite outlet.", "FRONT ROW ENERGY"],
+  coffee_chats: ["A perfectly normal amount of coffee", "Meetings, coffee, repeat", "Recruiters, classmates and that alum who 'loves helping Haasies.' You said yes to all of them.", "NETWORKING ATHLETE"],
+  busiest_week: ["The week that tried you", "Your busiest week", "Oski would have taken a nap. You took another meeting.", "SURVIVED IT"],
+  latest_night: ["Still on the calendar at", "Your latest night", "Nothing good gets scheduled after midnight, and yet here we are.", "NIGHT OWL"],
+  b2b_streak: ["Your longest streak", "No breaks were scheduled", "Water, snacks and bathroom breaks were all marked 'optional.'", "IRON BLADDER"],
+  top_classmate: ["Your partner in crime", "Group project soulmates", "Shared invites, shared deadlines and probably a Google Doc with too many comments.", "PARTNER IN CRIME"],
+  jargon: ["Your signature move", "Fluent in corporate", "Consultants everywhere salute you. LinkedIn has been notified.", "SYNERGY"],
+  career_genre: ["Your career persona", "Where your year points", "Who you met and what you scheduled, run through a very scientific sorting hat.", "CAREER PERSONA"],
+  partiful: ["Partiful, but make it data", "RSVP'd and calendar-blocked", "Your Google Calendar has seen things. Oski approves.", "PARTIFUL ANIMAL"],
 };
 
 // Used when /api/copy can't be reached: the wrap still renders, numbers still come from statFor.
@@ -63,7 +77,7 @@ export function localCopy(pub) {
   for (const [id, t] of Object.entries(LOCAL)) if (pub[id] !== undefined) c[id] = card(t);
   const match = ["Axe", "Blue", "Gold", "Oski"].includes(pub.cohort) ? pub.cohort : "Oski";
   c.cohort = card(["Cohort energy", `Spiritually, you're ${match}`, "The calendar has spoken.", "COHORT ENERGY"], { match });
-  c.dlp = card(["Your Defining Leadership Principle", "Students Always", "Admissions would be proud.", "YOUR DLP"], { principle: "Students Always" });
+  c.dlp = card(["Your Defining Leadership Principle", "Forever in the front row", "You showed up, took notes and asked the question everyone was thinking.", "YOUR DLP"], { principle: "Students Always" });
   c.share = card(["That's a wrap on 2026", "Go Bears.", "", ""], { promotion: "Chief Calendar Officer" });
   return c;
 }
@@ -106,10 +120,12 @@ export function render(root, cards, priv, pub = {}, copy = {}) {
     try { stat = statFor(c.id, pub, priv, copy); } catch { stat = null; }
     if (stat) {
       const box = el("div", "stat");
-      box.append(el("span", "stat-value", stat.value), el("span", "stat-label", stat.label));
+      // Names, personas and phrases run long; numbers stay poster-sized.
+      box.append(el("span", stat.value.length > 9 ? "stat-value long" : "stat-value", stat.value), el("span", "stat-label", stat.label));
       sheet.append(box);
     }
-    sheet.append(el("h1", "headline", fillPlaceholders(c.headline, priv)));
+    const headline = visibleHeadline(stat, fillPlaceholders(c.headline, priv));
+    if (headline) sheet.append(el("h1", "headline", headline));
     if (c.body) sheet.append(el("p", "body", fillPlaceholders(c.body, priv)));
     if (c.sticker) sheet.append(el("span", "sticker", fillPlaceholders(c.sticker, priv)));
     if (c.id === "share" && c.promotion) sheet.append(el("div", "promo", fillPlaceholders(c.promotion, priv)));
