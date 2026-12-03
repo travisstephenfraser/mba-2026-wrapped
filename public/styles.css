@@ -93,3 +93,8 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
 @keyframes slide { 0% { left: -30%; } 100% { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .progress-track.indeterminate .progress-fill { animation: none; width: 100% !important; opacity: .4; } }
 .progress-detail { font-size: 14px; color: var(--ink); max-width: none; }
+
+/* card number, rendered from stats (never from copy) */
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-value { font: 900 clamp(48px, 7vw, 96px)/0.95 var(--display); color: var(--blue); letter-spacing: -.01em; }
+.stat-label { font: 700 15px var(--display); color: var(--ink); text-transform: uppercase; letter-spacing: .06em; }

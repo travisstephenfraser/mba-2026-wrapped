@@ -1,6 +1,6 @@
-import { cardModels, render } from "./js/cards.js";
+import { cardModels, render, localCopy } from "./js/cards.js";
 import { signIn, revoke, fetchProfile } from "./js/auth.js";
-import { fetchCalendarEvents, fetchSentHeaders } from "./js/google.js";
+import { fetchCalendarEvents, fetchSentHeaders, isGmailIncomplete } from "./js/google.js";
 import { buildStats } from "./js/stats/index.js";
 import { shareTiles, downloadShare } from "./js/share.js";
 import { calibrationReport, renderDebug } from "./js/debug.js";
@@ -15,12 +15,17 @@ function el(tag, cls, text) {
   return n;
 }
 
+// Never lose a finished scan to the copy endpoint: any failure (429, 400, 500, offline) renders local copy.
 async function getCopy(publicStats) {
-  const r = await fetch("/api/copy", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(publicStats),
-  });
-  if (!r.ok) throw new Error(`copy ${r.status}`);
-  return (await r.json()).copy;
+  try {
+    const r = await fetch("/api/copy", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(publicStats),
+    });
+    if (!r.ok) throw new Error(`copy ${r.status}`);
+    return (await r.json()).copy;
+  } catch {
+    return localCopy(publicStats);
+  }
 }
 
 let shareHandler = null;
@@ -28,7 +33,7 @@ function showDeck(pub, priv, copy) {
   if (shareHandler) root.removeEventListener("share", shareHandler);
   shareHandler = (e) => downloadShare(shareTiles(pub, priv, copy, { includeNames: !!e.detail?.includeNames }), priv.first_name || "You");
   root.addEventListener("share", shareHandler);
-  render(root, cardModels(copy), priv);
+  render(root, cardModels(copy), priv, pub, copy);
 }
 
 function status(text) {
@@ -86,15 +91,21 @@ async function run(cohort) {
     });
     let sent = null;
     const gmailDiag = {};
+    let gmailFailed = false;
     if (auth.granted.gmail) {
       progress.phase("Listing the emails you sent…", { indeterminate: true });
-      sent = await fetchSentHeaders(token, { diag: gmailDiag, onProgress: (n, total) => progress.update("Reading who you emailed", n, total) });
+      try {
+        sent = await fetchSentHeaders(token, { diag: gmailDiag, onProgress: (n, total) => progress.update("Reading who you emailed", n, total) });
+      } catch {
+        gmailFailed = true; // a Gmail list error costs the email cards, not the whole wrap
+      }
     }
-    const sentIncomplete = !!gmailDiag.listed && gmailDiag.failed / gmailDiag.listed > 0.05;
+    const sentIncomplete = gmailFailed || isGmailIncomplete(gmailDiag);
     await revoke(token);
     token = null;
     progress.writing();
-    const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort, sentIncomplete });
+    const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, selfName: profile.fullName,
+      tz, cohort, sentIncomplete });
     const copyPromise = getCopy(stats.public);
     if (new URLSearchParams(location.search).has("debug")) {
       const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped }), gmailDiag };

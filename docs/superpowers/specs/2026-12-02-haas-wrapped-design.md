@@ -178,6 +178,13 @@ Haas Brand Hub values (haas.berkeley.edu/brand-hub/visual-identity):
   DLP choice. Model: current Sonnet; confirm id and structured-output usage via the claude-api skill at build.
 - Tone: witty, warm, Haas-insider, never mean.
 
+### Numbers render from stats, never from Claude (audit fix, 2026-12-02)
+
+Each card shows its number in a big stat block computed in the browser from the public stats
+(`statFor` in `public/js/cards.js`). Claude's copy may contain no digits, number words, `%`, `#` or
+multipliers; `validate_copy` rejects them and the copy retries once, then falls back. If `/api/copy`
+fails for any reason, the browser renders local copy so a finished scan is never lost.
+
 ### Checks (state boundaries)
 
 - **Placeholders (code, every run):** copy may only contain placeholders from the allowed set;

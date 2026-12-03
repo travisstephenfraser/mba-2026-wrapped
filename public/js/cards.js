@@ -10,8 +10,62 @@ const FIELD_WORDS = {
   dlp: "DLP", share: "GO BEARS",
 };
 
+const DEFAULTS = { first_name: "you", top_classmate: "your partner in crime", company_1: "a top firm", company_2: "another firm", company_3: "one more firm" };
+
 export function fillPlaceholders(text, priv) {
-  return String(text ?? "").replace(/\{(\w+)\}/g, (_, k) => (priv?.[k] ? priv[k] : "someone"));
+  return String(text ?? "").replace(/\{(\w+)\}/g, (_, k) => priv?.[k] || DEFAULTS[k] || "someone");
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortDate = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
+const num = (x) => (typeof x === "number" && !Number.isInteger(x) ? x.toFixed(1) : Number(x).toLocaleString("en-US"));
+const clock = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Every number on a card comes from here (the stats), never from Claude's copy.
+export function statFor(id, pub, priv, copy) {
+  switch (id) {
+    case "class_hours": return { value: num(pub.class_hours), label: "hours in class" };
+    case "coffee_chats": return { value: num(pub.coffee_chats), label: "coffee chats & meetings" };
+    case "busiest_week": return { value: num(pub.busiest_week.hours), label: `hours, week of ${shortDate(pub.busiest_week.week_of)}` };
+    case "latest_night": return { value: clock(pub.latest_night.end_local), label: `on ${shortDate(pub.latest_night.date)}` };
+    case "b2b_streak": return { value: num(pub.b2b_streak), label: "meetings back to back" };
+    case "top_classmate": return { value: priv?.top_classmate || DEFAULTS.top_classmate,
+      label: `${num(pub.top_classmate.shared_meetings)} meetings · ${num(pub.top_classmate.emails)} emails` };
+    case "jargon": return { value: `\u201c${pub.jargon.top[0].phrase}\u201d`, label: `${num(pub.jargon.top[0].count)} times` };
+    case "career_genre": return { value: cap(pub.career_genre.genre), label: `${num(pub.career_genre.share_pct)}% of your outside world` };
+    case "partiful": return { value: num(pub.partiful.events), label: "Partiful events on your calendar" };
+    case "cohort": return copy?.cohort?.match ? { value: copy.cohort.match, label: "cohort energy" } : null;
+    case "dlp": return copy?.dlp?.principle ? { value: copy.dlp.principle, label: "your Defining Leadership Principle" } : null;
+    default: return null;
+  }
+}
+
+const LOCAL = {
+  class_hours: ["Class, actually attended", "Hours in class", "Chou Hall knows your face.", "STUDENTS ALWAYS"],
+  coffee_chats: ["A perfectly normal amount of coffee", "Coffee chats & meetings", "Your barista has your recruiting calendar.", "NETWORKING ATHLETE"],
+  busiest_week: ["The week that tried you", "Your busiest week", "Oski would have taken a nap.", "SURVIVED IT"],
+  latest_night: ["Still on the calendar at", "Your latest night", "Golden Bears are nocturnal, apparently.", "NIGHT OWL"],
+  b2b_streak: ["Back-to-back-to-back", "Meetings in a row", "No bathroom breaks were scheduled.", "IRON BLADDER"],
+  top_classmate: ["Your partner in crime", "{top_classmate}", "Group project soulmates.", "PARTNER IN CRIME"],
+  jargon: ["Your signature move", "Fluent in corporate", "Consultants everywhere salute you.", "SYNERGY"],
+  career_genre: ["Your career genre", "Where your calendar points", "Your outside world, by the calendar.", "YOUR GENRE"],
+  partiful: ["RSVP'd and calendar-blocked", "Partiful events", "Your Google Calendar has seen things.", "PARTIFUL ANIMAL"],
+};
+
+// Used when /api/copy can't be reached: the wrap still renders, numbers still come from statFor.
+export function localCopy(pub) {
+  const card = ([kicker, headline, body, sticker], extra = {}) => ({ kicker, headline, body, sticker, ...extra });
+  const c = { cover: card(["Unofficially presenting", "{first_name}'s 2026 at Haas", "Tap through. We keep nothing.", "WRAPPED 2026"]) };
+  for (const [id, t] of Object.entries(LOCAL)) if (pub[id] !== undefined) c[id] = card(t);
+  const match = ["Axe", "Blue", "Gold", "Oski"].includes(pub.cohort) ? pub.cohort : "Oski";
+  c.cohort = card(["Cohort energy", `Spiritually, you're ${match}`, "The calendar has spoken.", "COHORT ENERGY"], { match });
+  c.dlp = card(["Your Defining Leadership Principle", "Students Always", "Admissions would be proud.", "YOUR DLP"], { principle: "Students Always" });
+  c.share = card(["That's a wrap on 2026", "Go Bears.", "", ""], { promotion: "Chief Calendar Officer" });
+  return c;
 }
 
 export function cardModels(copy) {
@@ -25,7 +79,7 @@ function el(tag, cls, text) {
   return n;
 }
 
-export function render(root, cards, priv) {
+export function render(root, cards, priv, pub = {}, copy = {}) {
   const first = (priv.first_name || "You").toUpperCase();
   let i = 0;
   root.replaceChildren();
@@ -48,6 +102,13 @@ export function render(root, cards, priv) {
     top.append(dots, el("span", "label", `${first}'S 2026`));
     sheet.append(top);
     if (c.kicker) sheet.append(el("span", "kicker", fillPlaceholders(c.kicker, priv)));
+    let stat = null;
+    try { stat = statFor(c.id, pub, priv, copy); } catch { stat = null; }
+    if (stat) {
+      const box = el("div", "stat");
+      box.append(el("span", "stat-value", stat.value), el("span", "stat-label", stat.label));
+      sheet.append(box);
+    }
     sheet.append(el("h1", "headline", fillPlaceholders(c.headline, priv)));
     if (c.body) sheet.append(el("p", "body", fillPlaceholders(c.body, priv)));
     if (c.sticker) sheet.append(el("span", "sticker", fillPlaceholders(c.sticker, priv)));

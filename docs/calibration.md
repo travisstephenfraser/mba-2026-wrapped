@@ -17,3 +17,13 @@ Mismatches: write a failing test reproducing the miss (Task 2/3 heuristics), fix
 Broke the self-exclusion in `classmateScores` so the user would win as their own top classmate.
 Result: `top_classmate` absent from public stats; `dropped` = `degenerate winner me@berkeley.edu`.
 Reverted; the same input then drops with `no classmate candidates`. Guard works.
+
+## Required before sharing widely (independent audit, 2026-12-02, finding 3)
+
+The anchor above is one account (the one the heuristics were tuned on), one light month, two stats,
+no recorded numbers. Before launch: hand-count one month for **2-3 other students** (at least one with
+weekly club/leadership/team meetings and one first-year), record the actual numbers below, and check
+busiest week, latest night, top classmate and Partiful as well as class hours and coffee chats.
+
+| Student | Month | Stat | Hand count | App | Pass? |
+|---|---|---|---|---|---|
