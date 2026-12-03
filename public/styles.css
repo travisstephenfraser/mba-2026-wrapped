@@ -70,7 +70,8 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
 .ob-block .body { max-width: none; font-size: 14px; }
 .ob-row { font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .ob-select { font: 14px var(--body); padding: 4px 8px; }
-.onboard .btn { align-self: flex-start; height: 42px; padding: 0 20px; }
+/* flex-shrink: 0, or the scrolling column squeezes the pill down to the bare text line (20px) once the panel overflows */
+.onboard .btn { align-self: flex-start; flex-shrink: 0; height: auto; min-height: 44px; padding: 10px 24px; }
 
 /* calibration view */
 .debug { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); padding: 24px 40px; font-size: 13px; }
@@ -124,6 +125,7 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
   .body { font-size: 16px; line-height: 1.45; max-width: none; }
   .promo { font-size: clamp(20px, 6.4vw, 28px); }
   .btn { height: 44px; min-width: 52px; font-size: 16px; } /* thumb-sized */
+  .onboard .btn { min-height: 52px; padding: 12px 28px; font-size: 17px; }
   .ob-row { font-size: 14px; }
   .progress-stay { margin-top: 4px; }
   .disclaimer { font-size: 10px; letter-spacing: -.01em; } /* the full disclaimer must fit on a 375px screen */
