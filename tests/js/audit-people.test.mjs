@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { topClassmate, careerGenre, DegenerateStatError } from "../../public/js/stats/people.js";
+import { ev, who } from "./fixtures/events.mjs";
+
+const ME = "jsmith01@berkeley.edu";
+const SELF = { selfName: "Jane Smith" };
+const sent = (...to) => ({ date: "2026-03-01T00:00:00Z", to, cc: [] });
+const meet = (...emails) => ev({ start: "2026-03-02T10:00:00-08:00", end: "2026-03-02T11:00:00-08:00", attendees: emails.map(who) });
+const friendMail = Array.from({ length: 15 }, () => sent("ana.lee@berkeley.edu"));
+
+test("F7: cohort/club/list/noreply addresses never win", () => {
+  for (const list of ["ftmba-gold@berkeley.edu", "cohort-axe@lists.berkeley.edu", "consultingclub@berkeley.edu",
+    "bcourses-noreply@berkeley.edu", "gold-cohort@berkeley.edu", "hsa-board@lists.berkeley.edu"]) {
+    const mail = [...Array.from({ length: 30 }, () => sent(list)), ...friendMail];
+    assert.equal(topClassmate([], mail, ME, SELF).email, "ana.lee@berkeley.edu", list);
+  }
+});
+
+test("F7: the user's own aliases never win", () => {
+  for (const alias of ["jane.smith@haas.berkeley.edu", "jsmith@haas.berkeley.edu"]) {
+    const mail = [...Array.from({ length: 30 }, () => sent(alias)), ...friendMail];
+    assert.equal(topClassmate([], mail, ME, SELF).email, "ana.lee@berkeley.edu", alias);
+  }
+});
+
+test("F7: a weekly recurring 1:1 counts once, not every week", () => {
+  const weekly = Array.from({ length: 25 }, (_, i) => ({ ...meet("coach@berkeley.edu"), recurring: true,
+    start: new Date(Date.parse("2026-02-02T10:00:00-08:00") + i * 7 * 86400000).toISOString(),
+    end: new Date(Date.parse("2026-02-02T10:30:00-08:00") + i * 7 * 86400000).toISOString(), summary: "Coaching 1:1" }));
+  assert.equal(topClassmate(weekly, friendMail, ME, SELF).email, "ana.lee@berkeley.edu");
+});
+
+test("F7: first name comes from the attendee display name; opaque local parts give no name", () => {
+  const m = meet("jdoe@berkeley.edu");
+  m.attendees[1].name = "Jordan Doe";
+  const mail = Array.from({ length: 5 }, () => sent("jdoe@berkeley.edu"));
+  assert.equal(topClassmate([m], mail, ME, SELF).name, "Jordan");
+  assert.equal(topClassmate([], mail, ME, SELF).name, null);
+});
+
+test("F7: a winner needs a minimum score of 3", () => {
+  assert.throws(() => topClassmate([meet("ana.lee@berkeley.edu")], [], ME, SELF), DegenerateStatError);
+});
+
+test("F8: genre is the largest named bucket, not 'other', with a minimum share", () => {
+  const events = [meet("a@mckinsey.com"), meet("b@bain.com"), meet("c@bcg.com"),
+    ...["x1.io", "x2.io", "x3.io", "x4.io", "x5.io", "x6.io", "x7.io"].map((d) => meet(`p@${d}`))];
+  const r = careerGenre(events, null, []);
+  assert.equal(r.genre, "consulting");
+  assert.equal(r.share, 0.3);
+  assert.throws(() => careerGenre(["y1.io", "y2.io", "y3.io", "y4.io", "y5.io", "y6.io", "y7.io", "y8.io", "y9.io", "a"].map((d) => meet(`p@${d}.com`)).concat([meet("q@google.com")]), null, []), DegenerateStatError);
+});
+
+test("F8: declined events, >8-attendee events, and shared-calendar addresses are ignored; a domain counts once per event", () => {
+  const big = { ...meet(...Array.from({ length: 40 }, (_, i) => `m${i}@mckinsey.com`)) };
+  const declined = { ...meet("d@mckinsey.com"), selfResponse: "declined" };
+  const cal = meet("abc@group.calendar.google.com");
+  const twoSame = meet("e@stripe.com", "f@stripe.com");
+  const r = careerGenre([big, declined, cal, twoSame], [sent("g@google.com")], []);
+  assert.equal(r.genre, "tech");
+  assert.equal(r.share, 1);
+});
+
+test("F8: company display names are proper", () => {
+  const coffee = [meet("a@mckinsey.com"), meet("b@mckinsey.com"), meet("c@goldmansachs.com"), meet("d@bcg.com")];
+  assert.deepEqual(careerGenre(coffee, null, coffee).topCompanies, ["McKinsey", "BCG", "Goldman Sachs"]);
+});

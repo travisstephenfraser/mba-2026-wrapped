@@ -21,13 +21,22 @@ export function bucketFor(domain) {
   return "other";
 }
 
+const NOT_A_COMPANY = /calendar\.google\.com$|resource\.calendar|googlegroups\.com$|\.edu$/i;
+
 export function isExternal(domain) {
-  return !!domain && !INTERNAL_RE.test(domain) && !PERSONAL.has(domain);
+  return !!domain && !INTERNAL_RE.test(domain) && !PERSONAL.has(domain) && !NOT_A_COMPANY.test(domain);
 }
 
-// "us.mckinsey.com" → "Mckinsey"
+const DISPLAY = {
+  mckinsey: "McKinsey", bcg: "BCG", bain: "Bain", deloitte: "Deloitte", ey: "EY", kpmg: "KPMG", pwc: "PwC", zs: "ZS",
+  goldmansachs: "Goldman Sachs", gs: "Goldman Sachs", jpmorgan: "J.P. Morgan", jpmchase: "J.P. Morgan", morganstanley: "Morgan Stanley",
+  kkr: "KKR", tpg: "TPG", a16z: "a16z", bofa: "Bank of America", sequoiacap: "Sequoia", baincapital: "Bain Capital",
+  generalatlantic: "General Atlantic", lightspeedvp: "Lightspeed", openai: "OpenAI", doordash: "DoorDash", linkedin: "LinkedIn",
+};
+
+// "us.mckinsey.com" → "McKinsey"; unknown names are title-cased.
 export function displayCompany(domain) {
   const parts = domain.split(".");
-  const name = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  const name = (parts.length >= 2 ? parts[parts.length - 2] : parts[0]).toLowerCase();
+  return DISPLAY[name] || name.charAt(0).toUpperCase() + name.slice(1);
 }

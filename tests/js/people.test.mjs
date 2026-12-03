@@ -17,19 +17,19 @@ test("topClassmate weighs small meetings plus emails", () => {
 });
 
 test("topClassmate skips list addresses even with the highest count", () => {
-  const mail = Array.from({ length: 9 }, () => sent("mba-announce@haas.berkeley.edu")).concat([sent("ana@berkeley.edu")]);
+  const mail = Array.from({ length: 9 }, () => sent("mba-announce@haas.berkeley.edu")).concat([1, 2, 3].map(() => sent("ana@berkeley.edu")));
   assert.equal(topClassmate([], mail, ME).email, "ana@berkeley.edu");
 });
 
 test("topClassmate ignores recipients of messages with more than 20 recipients", () => {
   const big = Array.from({ length: 24 }, (_, i) => `p${i}@berkeley.edu`);
-  const mail = [1, 2, 3].map(() => sent(...big, "crowd@berkeley.edu")).concat([sent("ana@berkeley.edu")]);
+  const mail = [1, 2, 3].map(() => sent(...big, "crowd@berkeley.edu")).concat([1, 2, 3].map(() => sent("ana@berkeley.edu")));
   assert.equal(topClassmate([], mail, ME).email, "ana@berkeley.edu");
 });
 
 test("topClassmate ignores meetings with more than 8 attendees", () => {
   const nine = Array.from({ length: 9 }, (_, i) => `c${i}@berkeley.edu`);
-  const events = [1, 2, 3].map(() => meet(...nine)).concat([meet("ana@berkeley.edu")]);
+  const events = [1, 2, 3].map(() => meet(...nine)).concat([1, 2, 3].map(() => meet("ana@berkeley.edu")));
   assert.equal(topClassmate(events, [], ME).email, "ana@berkeley.edu");
 });
 
@@ -61,6 +61,6 @@ test("careerGenre throws when only internal or personal domains appear", () => {
 test("careerGenre topCompanies come from coffee-chat attendees, top 3, display-cased", () => {
   const coffee = [meet("a@mckinsey.com"), meet("b@mckinsey.com"), meet("c@bain.com"), meet("d@google.com"), meet("e@stripe.com"), meet("f@stripe.com")];
   const r = careerGenre(coffee, null, coffee);
-  assert.deepEqual(r.topCompanies.slice(0, 2), ["Mckinsey", "Stripe"]);
+  assert.deepEqual(r.topCompanies.slice(0, 2), ["McKinsey", "Stripe"]);
   assert.equal(r.topCompanies.length, 3);
 });

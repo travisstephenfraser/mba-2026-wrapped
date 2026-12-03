@@ -26,7 +26,7 @@ test("public stats carry no emails, company domains, or classmate name outside t
   assert.equal(/Ana/i.test(JSON.stringify(rest)), false);
   assert.ok(titles.includes("Coffee w/"));
   assert.equal(r.private.top_classmate, "Ana");
-  assert.equal(r.private.company_1, "Mckinsey");
+  assert.equal(r.private.company_1, "McKinsey");
 });
 
 test("titles are deduped and capped at 300", () => {
