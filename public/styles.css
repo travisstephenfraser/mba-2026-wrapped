@@ -44,16 +44,22 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
 .btn:disabled { opacity: .3; cursor: default; }
 .btn.share { background: var(--blue); }
 
-/* page-curl: outgoing card peels from the right edge */
-.curl-out { z-index: 2; transform-origin: left center; animation: curl 650ms cubic-bezier(.5,0,.3,1) forwards; }
+/* page turn: outgoing card swings from its left edge and fades out before it can go edge-on;
+   the next card fades up underneath, so nothing ever snaps. */
+.curl-out { z-index: 2; transform-origin: left center; pointer-events: none;
+  animation: curl 700ms cubic-bezier(.45,0,.25,1) forwards; }
 @keyframes curl {
-  0%   { transform: rotateY(0) ; filter: brightness(1); }
-  60%  { filter: brightness(.85); }
-  100% { transform: rotateY(-105deg) translateX(-4%); filter: brightness(.6); }
+  0%   { transform: rotateY(0); opacity: 1; filter: brightness(1); }
+  55%  { opacity: .55; filter: brightness(.85); }
+  100% { transform: rotateY(-70deg) translateX(-2%); opacity: 0; filter: brightness(.7); }
 }
+.card.enter { animation: enter-fade 700ms ease-out both; }
+@keyframes enter-fade { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .curl-out { animation: fade 200ms forwards; }
-  @keyframes fade { to { opacity: 0; } }
+  .curl-out { animation: fade-out 250ms forwards; }
+  .card.enter { animation: fade-in 250ms both; }
+  @keyframes fade-out { to { opacity: 0; } }
+  @keyframes fade-in { from { opacity: 0; } }
 }
 @media (max-width: 900px) {
   .deck { aspect-ratio: 9 / 16; width: min(96vw, 520px); }

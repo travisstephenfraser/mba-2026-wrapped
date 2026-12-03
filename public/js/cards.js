@@ -78,7 +78,9 @@ export function render(root, cards, priv) {
     const old = deck.firstChild;
     if (old && dir) {
       old.classList.add("curl-out");
-      old.addEventListener("animationend", () => old.remove(), { once: true });
+      const drop = () => old.remove();
+      old.addEventListener("animationend", drop, { once: true });
+      setTimeout(drop, 900); // fallback if animationend never fires (tab hidden, rapid taps)
       deck.append(card);
     } else {
       deck.replaceChildren(card);
