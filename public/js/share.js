@@ -1,4 +1,5 @@
 // Share image: a collage of scalloped stamp tiles on a 1080x1920 canvas. Names are off unless the user opts in.
+import { clock } from "./cards.js";
 const BLUE = "#003057";
 const GOLD = "#FDB515";
 const PAPER = "#F2F2F2";
@@ -24,7 +25,7 @@ export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
   if (pub.class_hours) add(fmt(pub.class_hours), "HOURS IN CLASS");
   if (pub.top_classmate && includeNames && priv?.top_classmate) add(priv.top_classmate, "PARTNER IN CRIME");
   if (pub.b2b_streak) add(fmt(pub.b2b_streak), "MEETINGS BACK TO BACK");
-  if (pub.latest_night?.end_local) add(pub.latest_night.end_local, "LATEST CALENDAR EXIT");
+  if (pub.latest_night?.end_local) add(clock(pub.latest_night.end_local), "LATEST CALENDAR EXIT");
   if (copy?.cohort?.match) add(copy.cohort.match, "COHORT ENERGY");
   if (pub.career_genre?.genre) add(cap(pub.career_genre.genre), "CAREER GENRE");
   if (pub.busiest_week?.hours) add(fmt(pub.busiest_week.hours), "HOURS IN YOUR WORST WEEK");

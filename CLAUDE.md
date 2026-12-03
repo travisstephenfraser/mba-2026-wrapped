@@ -10,7 +10,7 @@ Spec (authoritative, revised many times): `docs/superpowers/specs/2026-12-02-haa
 
 ```bash
 # setup (Homebrew Python 3.14)
-/opt/homebrew/bin/python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+/opt/homebrew/bin/python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 # tests: no npm, no deps; Node 26's built-in runner (a bare directory arg doesn't work, use the glob)
 node --test 'tests/js/*.test.mjs'

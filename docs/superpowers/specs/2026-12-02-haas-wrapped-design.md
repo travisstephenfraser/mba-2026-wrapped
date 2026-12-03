@@ -78,7 +78,7 @@ and contacts calendars; dedupe across calendars by `iCalUID`. `singleEvents=true
 Fields: start, end, summary, attendees (email, responseStatus), recurringEventId, location,
 organizer. *(builder-check call)*
 
-**Gmail** (`gmail.readonly`), headers only (`format=metadata`, `From,To,Cc,Date`; never body):
+**Gmail** (`gmail.readonly`), headers only (`format=metadata`, `To,Cc,Date,Subject`; never body or snippet):
 - **Sent:** `in:sent after:2026/01/01`, all messages.
 - **Received mail: not fetched.** No card needs it, it is mostly automated senders, and it was the
   most expensive fetch. *(builder-check call)*
@@ -189,8 +189,10 @@ fails for any reason, the browser renders local copy so a finished scan is never
 
 - **Placeholders (code, every run):** copy may only contain placeholders from the allowed set;
   unknown placeholders fail like drift.
-- **Copy drift (code, every run):** extract all numbers from Claude's copy; each must appear in
-  stats.json (allowing formatting like 1,204 / 1.2k). Fail → regenerate once → template fallback.
+- **Copy drift (code, every run):** Claude's copy may contain no numbers at all (no digits, number
+  words, `%`, `#` or multipliers); card numbers render from stats only. *(Revised: the audit showed a
+  numbers-in-stats allowlist leaks swapped or spelled-out numbers.)* Fail → regenerate once → template
+  fallback.
 - **Degeneracy (code, raises):** top classmate must not be the user, a list address, a
   noreply/automated sender, or an address on >20-recipient messages. Career-genre input must not be
   100% berkeley.edu. Any card whose stat is 0 or undefined is dropped, not shown as "0".

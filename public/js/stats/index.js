@@ -4,7 +4,8 @@ import { topClassmate, careerGenre } from "./people.js";
 import { jargonCounts } from "./jargon.js";
 
 // Unicode-aware so josé@berkeley.edu is caught here exactly as Python's \w catches it server-side.
-export const EMAIL_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+/u;
+// Must match a superset of the server's [\w-] domain, or a title passes here and 400s there (x@a_b.com).
+export const EMAIL_RE = /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+/u;
 const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "gu");
 // Calendar titles go to Claude, so strip what identifies people or is sensitive before they leave.
 const SENSITIVE = /therap|counsel|psychiatr|\bdr\.?\s|doctor|dentist|medical|clinic|\bhealth\b|ob-?gyn|surgery|hospital|pregnan|immigration|visa\b|lawyer|attorney|\bappt\b|appointment/i;
@@ -81,9 +82,12 @@ export function buildStats({ events, sent, selfEmail, firstName, selfName = "", 
     }
   };
 
+  // For values computed outside a card: a throw costs that value, never the whole wrap.
+  const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
+
   attempt("class_hours", () => classHours(events, tz));
-  const coffee = coffeeChats(events, tz);
-  attempt("coffee_chats", () => coffee.count);
+  let coffee = { count: 0, events: [] };
+  attempt("coffee_chats", () => { coffee = coffeeChats(events, tz); return coffee.count; });
   attempt("busiest_week", () => {
     const w = busiestWeek(events, tz);
     return w && { hours: w.hours, week_of: w.weekOf };
@@ -122,11 +126,11 @@ export function buildStats({ events, sent, selfEmail, firstName, selfName = "", 
   });
 
   pub.totals = {
-    events: countable(events).length,
-    meeting_hours: meetingHours(events, tz),
+    events: safe(() => countable(events).length, null),
+    meeting_hours: safe(() => meetingHours(events, tz), null),
     sent_emails: sent === null ? null : sent.length,
   };
   pub.cohort = cohort;
-  pub.titles = cleanTitles(events);
+  pub.titles = safe(() => cleanTitles(events), []);
   return { public: pub, private: priv, dropped };
 }

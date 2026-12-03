@@ -69,6 +69,10 @@ function unionMs(events) {
 }
 
 const fmtCache = new Map();
+// Google can hand back Windows-style zones ("Pacific Standard Time") on events imported from Outlook.
+const validZone = (tz) => {
+  try { new Intl.DateTimeFormat("en-CA", { timeZone: tz }); return true; } catch { return false; }
+};
 function local(iso, tz) {
   if (!fmtCache.has(tz)) {
     fmtCache.set(tz, new Intl.DateTimeFormat("en-CA", {
@@ -180,7 +184,7 @@ export function latestNight(events, tz) {
   let best = null;
   for (const e of countable(events)) {
     // Your own event abroad is judged in its zone; someone else's invite in yours (its zone is the organizer's).
-    const l = local(e.end, e.organizerSelf && e.timeZone ? e.timeZone : tz);
+    const l = local(e.end, e.organizerSelf && e.timeZone && validZone(e.timeZone) ? e.timeZone : tz);
     const score = (l.hh * 60 + l.mm - 300 + 1440) % 1440; // minutes since 05:00
     if (!best || score > best.score) best = { score, l };
   }

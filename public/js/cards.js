@@ -19,7 +19,7 @@ export function fillPlaceholders(text, priv) {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const shortDate = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
 const num = (x) => (typeof x === "number" && !Number.isInteger(x) ? x.toFixed(1) : Number(x).toLocaleString("en-US"));
-const clock = (hhmm) => {
+export const clock = (hhmm) => {
   const [h, m] = hhmm.split(":").map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
