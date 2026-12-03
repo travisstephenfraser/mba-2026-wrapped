@@ -59,11 +59,11 @@ test("career card without a runner-up shows just the match", () => {
 import { visibleHeadline } from "../../public/js/cards.js";
 
 test("a headline that only repeats the value or label above it is not drawn", () => {
-  assert.equal(visibleHeadline({ value: "Kunal", label: "14 meetings · 22 emails" }, "Kunal"), null);
+  assert.equal(visibleHeadline({ value: "Sam", label: "14 meetings · 22 emails" }, "Sam"), null);
   assert.equal(visibleHeadline({ value: "“sync”", label: "67 times" }, "Sync!"), null);
   assert.equal(visibleHeadline({ value: "The Garage Genius", label: "37% match" }, "Garage Genius"), null);
   assert.equal(visibleHeadline({ value: "47", label: "meetings & coffee chats" }, "Meetings & coffee chats"), null);
-  assert.equal(visibleHeadline({ value: "Kunal", label: "x" }, "Group project soulmates"), "Group project soulmates");
+  assert.equal(visibleHeadline({ value: "Sam", label: "x" }, "Group project soulmates"), "Group project soulmates");
   assert.equal(visibleHeadline(null, "Anything"), "Anything");
 });
 
@@ -72,7 +72,7 @@ test("local copy never repeats the value or label it sits under", () => {
     latest_night: { end_local: "01:30", date: "2026-03-04" }, b2b_streak: 6, top_classmate: { shared_meetings: 14, emails: 22 },
     jargon: { top: [{ phrase: "sync", count: 37 }], scanned: 900 }, career_genre: { genre: "garage_genius", share_pct: 37, runner_up: null },
     partiful: { events: 14 }, cohort: "Gold" };
-  const priv = { top_classmate: "Kunal" };
+  const priv = { top_classmate: "Sam" };
   const copy = localCopy(pub);
   for (const [id, card] of Object.entries(copy)) {
     const stat = statFor(id, pub, priv, copy);

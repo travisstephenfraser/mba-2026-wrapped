@@ -50,7 +50,7 @@ export function statFor(id, pub, priv, copy) {
 }
 
 // The value and label are drawn big above the copy; a headline saying the same thing again reads as a stutter
-// ("Kunal / Kunal"). The server's checker rejects those, and this is the last line of defense.
+// ("Sam / Sam"). The server's checker rejects those, and this is the last line of defense.
 const plain = (t) => String(t ?? "").toLowerCase().replace(/[^\p{L}\p{N}{}]+/gu, " ").trim().replace(/^the /, "");
 export function visibleHeadline(stat, headline) {
   if (!stat) return headline;
