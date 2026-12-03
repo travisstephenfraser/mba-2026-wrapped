@@ -5,7 +5,7 @@ const PHRASES = [
   ["touch base", /touch(ing)? base/i],
   ["quick question", /quick (question|q)\b/i],
   ["following up", /follow(ing|s)?[- ]?up/i],
-  ["just checking in", /check(ing)?[- ]in\b/i],
+  ["checking in", /\bchecking in\b/i], // not "Hotel check-in" / "Weekly check-in"
   ["catch up", /catch(ing)?[- ]?up/i],
   ["sync", /\bsync\b/i],
   ["quick chat", /quick (chat|call|connect)/i],

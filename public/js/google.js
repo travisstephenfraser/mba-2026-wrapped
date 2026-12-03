@@ -12,6 +12,12 @@ const MIN_INTERVAL_MS = 25; // <= 40 message reads/s, under Gmail's ~50/s per-us
 const RATE_REASONS = new Set(["userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded"]);
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const INCOMPLETE_SHARE = 0.02;
+
+// A sent-mail read missing >= 2% of messages is too partial for email-based cards.
+export function isGmailIncomplete(diag) {
+  return !!diag?.listed && diag.failed / diag.listed >= INCOMPLETE_SHARE;
+}
 
 async function getJSON(url, token, { fetchImpl, sleep, diag }) {
   for (let attempt = 0; ; attempt++) {

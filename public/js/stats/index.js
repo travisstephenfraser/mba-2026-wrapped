@@ -3,15 +3,33 @@ import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHo
 import { topClassmate, careerGenre } from "./people.js";
 import { jargonCounts } from "./jargon.js";
 
-export const EMAIL_RE = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
-const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "g");
+// Unicode-aware so josé@berkeley.edu is caught here exactly as Python's \w catches it server-side.
+export const EMAIL_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+/u;
+const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "gu");
+// Calendar titles go to Claude, so strip what identifies people or is sensitive before they leave.
+const SENSITIVE = /therap|counsel|psychiatr|\bdr\.?\s|doctor|dentist|medical|clinic|\bhealth\b|ob-?gyn|surgery|hospital|pregnan|immigration|visa\b|lawyer|attorney|\bappt\b|appointment/i;
+const SCRUB = [
+  /https?:\/\/\S+/gi,                                                         // links (zoom, docs)
+  /\S+\s*(\[at\]|\(at\)|\sat\s)\s*\S+\s*(\[dot\]|\(dot\)|\sdot\s)\s*\S+/gi,           // jane[at]berkeley[dot]edu
+  /\b(pw|pwd|password|passcode|pin)\b\s*[:#]?\s*\S+/gi,                         // passwords
+  /\+?\d[\d\s().-]{7,}\d/g,                                                     // phone numbers
+  /\d{5,}/g,                                                                   // meeting ids, long digit runs
+  /\([^)]*\)/g,                                                                // parentheticals: "(McKinsey)"
+];
+const WITH_NAME = /\b(w\/|with)\s+[^,;|()\-–:]+/gi;                             // "Coffee w/ Sarah Chen" -> "Coffee w/"
 const MAX_TITLES = 300;
 
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-export const nameFromEmail = (email) => titleCase(email.split("@")[0].split(/[._]/)[0]);
+// Only first.last / first_last addresses yield a name; "jdoe" would show as "Jdoe", so it yields none.
+export const nameFromEmail = (email) => {
+  const local = email.split("@")[0];
+  return /[._]/.test(local) && /^[a-z]+$/i.test(local.split(/[._]/)[0]) ? titleCase(local.split(/[._]/)[0]) : null;
+};
 
 // Texts for the jargon count: sent subjects plus calendar titles. A recurring series counts once;
 // separate one-off events ("Touch base" with two different people) each count.
+const normSubject = (s) => String(s || "").replace(/^\s*((re|fwd?|aw)\s*:\s*)+/i, "").trim().toLowerCase();
+
 export function jargonTexts(events, sent) {
   const seriesSeen = new Set();
   const titles = [];
@@ -24,20 +42,27 @@ export function jargonTexts(events, sent) {
     }
     titles.push(t);
   }
-  return [...(sent || []).map((m) => m.subject || "").filter(Boolean), ...titles];
+  const subjects = new Map(); // one reply chain ("Re: Quick question" x12) counts once
+  for (const m of sent || []) {
+    const k = normSubject(m.subject);
+    if (k && !subjects.has(k)) subjects.set(k, m.subject);
+  }
+  return [...subjects.values(), ...titles];
 }
 
-function cleanTitles(events) {
+export function cleanTitles(events) {
   const freq = new Map();
   for (const e of events) {
-    if (e.selfResponse === "declined") continue;
-    const t = String(e.summary || "").replace(EMAIL_RE_G, "").replace(/\s+/g, " ").trim();
+    if (e.selfResponse === "declined" || SENSITIVE.test(e.summary || "")) continue;
+    let t = String(e.summary || "").replace(EMAIL_RE_G, "");
+    for (const re of SCRUB) t = t.replace(re, " ");
+    t = t.replace(WITH_NAME, "$1").replace(/\s+/g, " ").trim();
     if (t) freq.set(t, (freq.get(t) || 0) + 1);
   }
   return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TITLES).map(([t]) => t);
 }
 
-export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = null, sentIncomplete = false }) {
+export function buildStats({ events, sent, selfEmail, firstName, selfName = "", tz, cohort = null, sentIncomplete = false }) {
   const gmailReason = sentIncomplete ? "gmail_incomplete" : "gmail_not_granted";
   if (sentIncomplete) sent = null; // undercounted mail would make email-based cards quietly wrong
   const pub = {};
@@ -73,7 +98,7 @@ export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = nu
     dropped.push({ card: "top_classmate", reason: gmailReason });
   } else {
     attempt("top_classmate", () => {
-      const t = topClassmate(events, sent, selfEmail);
+      const t = topClassmate(events, sent, selfEmail, { selfName });
       priv.top_classmate = t.name || nameFromEmail(t.email);
       return { shared_meetings: t.sharedMeetings, emails: t.emails };
     });

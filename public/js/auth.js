@@ -50,5 +50,5 @@ export async function fetchProfile(token, fetchImpl = fetch) {
   const r = await fetchImpl("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) throw new Error(`profile ${r.status}`);
   const p = await r.json();
-  return { email: String(p.email || "").toLowerCase(), firstName: p.given_name || (p.name || "You").split(" ")[0] };
+  return { email: String(p.email || "").toLowerCase(), firstName: p.given_name || (p.name || "You").split(" ")[0], fullName: p.name || "" };
 }
