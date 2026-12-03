@@ -5,7 +5,7 @@ import anthropic
 
 from api.copy_check import DLPS, COHORT_MATCHES, STAT_CARDS, CARD_IDS
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-sonnet-5-5"
 
 SYSTEM = """You write the card copy for an unofficial, student-made "Wrapped" of a UC Berkeley Haas MBA student's 2026.
 
