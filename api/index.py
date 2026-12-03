@@ -63,6 +63,7 @@ def _shape_problems(s: dict) -> list[str]:
         bad.append("titles")
     return bad
 _hits: dict[str, deque] = defaultdict(deque)
+MAX_TRACKED_IPS = 5000  # past this, idle IPs are swept so a warm instance's memory stays bounded
 
 
 def _strings(obj):
@@ -77,7 +78,11 @@ def _strings(obj):
 
 
 def _rate_limited(ip: str) -> bool:
-    now, q = time.monotonic(), _hits[ip]
+    now = time.monotonic()
+    if len(_hits) > MAX_TRACKED_IPS:
+        for k in [k for k, v in _hits.items() if not v or now - v[-1] > RATE_WINDOW]:
+            del _hits[k]
+    q = _hits[ip]
     while q and now - q[0] > RATE_WINDOW:
         q.popleft()
     if len(q) >= RATE_LIMIT:

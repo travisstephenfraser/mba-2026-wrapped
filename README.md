@@ -130,7 +130,7 @@ Requires Python 3.10+ (developed on 3.14) with `pip`, and Node 22+ (developed on
 git clone https://github.com/travisstephenfraser/mba-2026-wrapped.git
 cd mba-2026-wrapped
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 node --test 'tests/js/*.test.mjs' && .venv/bin/pytest tests/py -q
 cp .env.example .env        # fill in GOOGLE_CLIENT_ID and ANTHROPIC_API_KEY
 set -a && . ./.env && set +a

@@ -124,3 +124,14 @@ def test_anthropic_client_has_short_timeout_and_one_retry(monkeypatch):
     monkeypatch.setattr(_claude_copy, "_client", None)
     c = _claude_copy._get_client()
     assert c.timeout == 20 and c.max_retries == 1
+
+
+def test_cr_m6_rate_limiter_forgets_idle_ips(monkeypatch):
+    # One deque per IP forever would grow without bound on a warm instance; idle IPs are swept.
+    clock = [1000.0]
+    monkeypatch.setattr(idx.time, "monotonic", lambda: clock[0])
+    for i in range(idx.MAX_TRACKED_IPS + 1):
+        idx._rate_limited(f"10.0.{i // 256}.{i % 256}")
+    clock[0] += idx.RATE_WINDOW + 1
+    idx._rate_limited("9.9.9.9")
+    assert len(idx._hits) <= 1

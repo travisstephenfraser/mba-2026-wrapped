@@ -55,10 +55,14 @@ export async function prepareSignIn(clientId) {
   };
 }
 
-export async function revoke(token) {
+// Bounded: if Google's callback never fires, a finished scan must still render (the token expires on its own).
+export async function revoke(token, { timeoutMs = 3000 } = {}) {
   if (!token) return;
   const oauth2 = await gis();
-  await new Promise((resolve) => oauth2.revoke(token, () => resolve()));
+  await Promise.race([
+    new Promise((resolve) => oauth2.revoke(token, () => resolve())),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
 }
 
 export async function fetchProfile(token, fetchImpl = fetch) {

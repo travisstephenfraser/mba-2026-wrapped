@@ -49,7 +49,7 @@ export function classmateScores(events, sent, selfEmail, { selfName = "" } = {})
 
   const seriesSeen = new Set(); // a weekly recurring 1:1 counts once per person, not every week
   for (const e of events) {
-    if (!attending(e) || (e.attendees || []).length > MAX_MEETING) continue;
+    if (!attending(e) || e.allDay || (e.attendees || []).length > MAX_MEETING) continue; // treks, OOO blocks
     for (const a of others(e)) {
       const email = a.email.toLowerCase();
       if (!eligible(email)) continue;
@@ -83,7 +83,7 @@ export function topClassmate(events, sent, selfEmail, opts = {}) {
 export function externalDomains(events, sent) {
   const domains = [];
   for (const e of events) {
-    if (!attending(e) || (e.attendees || []).length > MAX_MEETING) continue; // declined or mass invites say nothing about you
+    if (!attending(e) || e.allDay || (e.attendees || []).length > MAX_MEETING) continue; // declined or mass invites say nothing about you
     for (const d of new Set(others(e).map((a) => domainOf(a.email)))) domains.push(d);
   }
   for (const m of sent || []) for (const d of new Set(recipients(m).map(domainOf))) domains.push(d);

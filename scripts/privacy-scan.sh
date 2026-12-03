@@ -28,7 +28,7 @@ history=$(git log --all -p --no-color -- . ':!scripts/privacy-scan.sh') || repor
 hist=$(printf '%s\n' "$history" | grep -E '^\+' | g grep -E "$SECRETS|$PARTIFUL" | grep -v 'partiful\.com/e/EXAMPLE')
 [ -n "$hist" ] && report "secret or real event link in git history (rewrite history; rotate any credential):\n$(echo "$hist" | cut -c1-120 | head -5)"
 
-emails=$(git log --all --format='%ae%n%ce' | sort -u | grep -vE '@users\.noreply\.github\.com$|^noreply@anthropic\.com$')
+emails=$(git log --all --format='%ae%n%ce' | sort -u | grep -vE '@users\.noreply\.github\.com$|^noreply@anthropic\.com$|^noreply@github\.com$')  # GitHub's own identity: PR merge refs, web-UI merges
 [ -n "$emails" ] && report "non-noreply commit emails: $(echo $emails)"
 
 commits=$(git rev-list --all --count)
