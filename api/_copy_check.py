@@ -46,7 +46,7 @@ def name_candidates(titles) -> set[str]:
 
 
 # What the browser draws above each card's copy (public/js/cards.js#statFor). A headline that says the same thing again
-# reads as a stutter ("Kunal / Kunal"), so it counts as a problem and Claude retries.
+# reads as a stutter ("Sam / Sam"), so it counts as a problem and Claude retries.
 LABELS = {"class_hours": "hours in class", "coffee_chats": "meetings & coffee chats", "b2b_streak": "meetings back to back",
           "partiful": "Partiful events on your calendar", "cohort": "cohort energy", "dlp": "your Defining Leadership Principle"}
 
