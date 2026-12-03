@@ -100,6 +100,11 @@ organizer. *(builder-check call)*
 8. **Career genre** — external domains from calendar attendees and sent-mail recipients only (signals
    of engagement, not inbound recruiter spam), bucketed into consulting / tech / finance (IB, PE, VC) /
    other, via a hand-built domain → bucket map; genre = largest share.
+8c. **Signature phrase (jargon)** — fixed list of business-speak phrases counted in the browser over
+   sent-email **subject lines** and calendar titles (recurring series once). Only `{phrase, count}`
+   (top 5) leaves; subject text never does. Email bodies and Gmail snippets are never read (Travis
+   vetoed body scanning, 2026-12-02). A phrase in >90% of ≥20 texts is treated as a template and
+   dropped. *(added 2026-12-02)*
 8b. **Partiful animal** — 2026 calendar events with a `partiful.com/e/` link in the description or
    "partiful" in the title/location (single count; "hosted" dropped 2026-12-02 because Partiful's
    "Add to calendar" makes the user organizer of their copy, reading 54 hosted vs ~2 real). Declined
@@ -116,7 +121,8 @@ organizer. *(builder-check call)*
 ### Onboarding and disclaimer (before Google sign-in)
 
 One screen, plain language, checkbox to continue:
-- What we read: your Google Calendar events and the To/Cc/Date of emails you **sent** in 2026.
+- What we read: your Google Calendar events and the To/Cc/Date/Subject of emails you **sent** in 2026.
+  Subjects only feed a local business-speak count.
   Read-only. Never email bodies or received mail.
 - Where it goes: stats are computed in your browser. Calendar event titles (emails removed) and
   totals go to Claude (Anthropic's API) once to write your cards. We store nothing; your Google

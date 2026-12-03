@@ -43,6 +43,10 @@ def fallback_copy(s: dict) -> dict:
     if "top_classmate" in s:
         c["top_classmate"] = _card("Your partner in crime", "{top_classmate}",
                                    "Group project soulmates, by the numbers.", "PARTNER IN CRIME")
+    if "jargon" in s and s["jargon"].get("top"):
+        t = s["jargon"]["top"][0]
+        c["jargon"] = _card("Your signature move", f"\u201c{t['phrase']}\u201d", 
+                            f"Used {_n(t['count'])} times. Consultants everywhere salute you.", "FLUENT IN CORPORATE")
     if "career_genre" in s:
         g = s["career_genre"]
         c["career_genre"] = _card("Your career genre", g["genre"].title(),

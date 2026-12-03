@@ -81,3 +81,23 @@ test("no partiful events means the card is dropped", () => {
   assert.equal("partiful" in r.public, false);
   assert.ok(r.dropped.some((d) => d.card === "partiful"));
 });
+
+test("jargon counts go public from subjects and titles; subject text never does", () => {
+  const s = [{ date: "2026-03-01T00:00:00Z", to: ["ana.lee@berkeley.edu"], cc: [], subject: "SECRET-SUBJ circle back" },
+    { date: "2026-03-02T00:00:00Z", to: ["ana.lee@berkeley.edu"], cc: [], subject: "circling back again" }];
+  const r = buildStats({ ...base, events: fixture(), sent: s });
+  assert.deepEqual(r.public.jargon.top.find((t) => t.phrase === "circle back"), { phrase: "circle back", count: 2 });
+  assert.equal(JSON.stringify(r.public).includes("SECRET-SUBJ"), false);
+});
+
+test("calendar titles alone can carry the jargon card when gmail isn't granted", () => {
+  const evs = [...fixture(), at("12", "15", 30, { summary: "Quick sync" }), at("13", "15", 30, { summary: "Touch base" }), at("14", "15", 30, { summary: "Touch base" })];
+  const r = buildStats({ ...base, events: evs, sent: null });
+  assert.deepEqual(r.public.jargon.top[0], { phrase: "touch base", count: 2 });
+});
+
+test("no jargon drops the card", () => {
+  const r = buildStats({ ...base, events: fixture().map((e) => ({ ...e, summary: "MBA 205" })), sent: [] });
+  assert.equal("jargon" in r.public, false);
+  assert.ok(r.dropped.some((d) => d.card === "jargon"));
+});

@@ -124,3 +124,16 @@ test("recurring instances share an iCalUID but are all kept; true duplicates acr
   const { events } = await fetchCalendarEvents("tok", { fetchImpl });
   assert.equal(events.length, 2);
 });
+
+test("fetchSentHeaders asks for Subject, keeps it locally, and never keeps the body snippet", async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    if (url.includes("/messages?")) return res({ messages: [{ id: "m1" }] });
+    return res({ snippet: "BODY TEXT", payload: { headers: [{ name: "To", value: "a@b.com" }, { name: "Subject", value: "Quick question" }, { name: "Date", value: "Mon, 2 Mar 2026 10:00:00 -0800" }] } });
+  };
+  const [msg] = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep });
+  assert.ok(urls.some((u) => u.includes("metadataHeaders=Subject")));
+  assert.equal(msg.subject, "Quick question");
+  assert.equal(JSON.stringify(msg).includes("BODY TEXT"), false);
+});

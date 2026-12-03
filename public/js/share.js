@@ -15,6 +15,7 @@ export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
   if (copy?.share?.promotion) add(copy.share.promotion, "YOUR UNOFFICIAL PROMOTION");
   if (pub.coffee_chats) add(fmt(pub.coffee_chats), "COFFEE CHATS");
   if (pub.partiful?.events) add(fmt(pub.partiful.events), "PARTIFUL EVENTS");
+  if (pub.jargon?.top?.[0]) add(`\u201c${pub.jargon.top[0].phrase}\u201d`, `YOUR SIGNATURE PHRASE \u00b7 ${fmt(pub.jargon.top[0].count)}x`);
   if (pub.class_hours) add(fmt(pub.class_hours), "HOURS IN CLASS");
   if (pub.top_classmate && includeNames && priv?.top_classmate) add(priv.top_classmate, "PARTNER IN CRIME");
   if (pub.b2b_streak) add(fmt(pub.b2b_streak), "MEETINGS BACK TO BACK");

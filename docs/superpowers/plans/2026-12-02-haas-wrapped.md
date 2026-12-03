@@ -14,7 +14,7 @@
 
 - Window: `2026-01-01T00:00` in the user's calendar time zone → run time.
 - Google scopes, exactly: `openid email profile https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly`. No write scopes ever.
-- Gmail: `format=metadata`, `metadataHeaders=From,To,Cc,Date` only; query `in:sent after:2026/01/01`. Never request bodies or Subject. Received mail is not fetched.
+- Gmail: `format=metadata`, `metadataHeaders=To,Cc,Date,Subject` only; query `in:sent after:2026/01/01`. Never use bodies or the `snippet` field. Subjects stay in the browser and only feed the local jargon count (revised 2026-12-02). Received mail is not fetched.
 - What leaves the browser (POST body of `/api/copy`): only the `PublicStats` object defined in Task 4: counts, dates, buckets, `cohort`, and ≤ 300 calendar `titles` with email addresses stripped. No email addresses, company domains, or top-classmate identity. `/api/copy` never logs or stores the body.
 - Allowed copy placeholders: `{first_name}`, `{top_classmate}`, `{company_1}`, `{company_2}`, `{company_3}`.
 - Google access token: memory only (never localStorage, never sent to our server); revoke with `google.accounts.oauth2.revoke` after fetching finishes.

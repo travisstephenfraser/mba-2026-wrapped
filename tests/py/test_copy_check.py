@@ -107,3 +107,13 @@ def test_digits_inside_placeholders_are_not_numbers():
     c = good_copy()
     c["coffee_chats"]["body"] = "{company_1} and {company_2} could recite your questions."
     assert validate_copy(c, FULL) == []
+
+
+def test_jargon_card_validates_and_fallback_covers_it():
+    s = {**FULL, "jargon": {"top": [{"phrase": "circle back", "count": 37}, {"phrase": "quick question", "count": 12}], "scanned": 1204}}
+    fb = fallback_copy(s)
+    assert "jargon" in fb and "circle back" in str(fb["jargon"]).lower()
+    assert validate_copy(fb, s) == []
+    c = good_copy()
+    c["jargon"] = card("You said circle back 37 times")
+    assert any("jargon" in p for p in validate_copy(c, MINIMAL))

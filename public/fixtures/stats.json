@@ -2,13 +2,50 @@
   "public": {
     "class_hours": 312.5,
     "coffee_chats": 47,
-    "busiest_week": { "hours": 61.5, "week_of": "2026-10-12" },
-    "latest_night": { "end_local": "01:30", "date": "2026-03-04" },
+    "busiest_week": {
+      "hours": 61.5,
+      "week_of": "2026-10-12"
+    },
+    "latest_night": {
+      "end_local": "01:30",
+      "date": "2026-03-04"
+    },
     "b2b_streak": 6,
-    "totals": { "events": 1104, "meeting_hours": 890.0, "sent_emails": 1204 },
-    "partiful": { "events": 14 },
+    "totals": {
+      "events": 1104,
+      "meeting_hours": 890.0,
+      "sent_emails": 1204
+    },
+    "partiful": {
+      "events": 14
+    },
     "cohort": "Gold",
-    "titles": ["MBA 205 Leading People", "Coffee chat", "Consulting Club case prep"]
+    "titles": [
+      "MBA 205 Leading People",
+      "Coffee chat",
+      "Consulting Club case prep"
+    ],
+    "jargon": {
+      "top": [
+        {
+          "phrase": "circle back",
+          "count": 37
+        },
+        {
+          "phrase": "quick question",
+          "count": 12
+        },
+        {
+          "phrase": "touch base",
+          "count": 9
+        }
+      ],
+      "scanned": 1650
+    }
   },
-  "private": { "first_name": "Travis", "top_classmate": "Sam", "company_1": "Mckinsey" }
+  "private": {
+    "first_name": "Travis",
+    "top_classmate": "Sam",
+    "company_1": "Mckinsey"
+  }
 }

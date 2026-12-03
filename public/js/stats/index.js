@@ -1,6 +1,7 @@
 // Splits stats into what may leave the browser (public) and what fills placeholders locally (private).
 import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable, partifulEvents } from "./calendar.js";
 import { topClassmate, careerGenre } from "./people.js";
+import { jargonCounts } from "./jargon.js";
 
 export const EMAIL_RE = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "g");
@@ -8,6 +9,23 @@ const MAX_TITLES = 300;
 
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 export const nameFromEmail = (email) => titleCase(email.split("@")[0].split(/[._]/)[0]);
+
+// Texts for the jargon count: sent subjects plus calendar titles. A recurring series counts once;
+// separate one-off events ("Touch base" with two different people) each count.
+export function jargonTexts(events, sent) {
+  const seriesSeen = new Set();
+  const titles = [];
+  for (const e of events) {
+    const t = String(e.summary || "").trim();
+    if (!t || e.selfResponse === "declined") continue;
+    if (e.recurring) {
+      if (seriesSeen.has(t)) continue;
+      seriesSeen.add(t);
+    }
+    titles.push(t);
+  }
+  return [...(sent || []).map((m) => m.subject || "").filter(Boolean), ...titles];
+}
 
 function cleanTitles(events) {
   const freq = new Map();
@@ -63,6 +81,12 @@ export function buildStats({ events, sent, selfEmail, firstName, tz, cohort = nu
     const g = careerGenre(events, sent, coffee.events);
     g.topCompanies.forEach((c, i) => { priv[`company_${i + 1}`] = c; });
     return { genre: g.genre, share_pct: Math.round(g.share * 100) };
+  });
+
+  attempt("jargon", () => {
+    const texts = jargonTexts(events, sent);
+    const top = jargonCounts(texts).slice(0, 5);
+    return top.length && top[0].count >= 2 ? { top, scanned: texts.length } : null;
   });
 
   attempt("partiful", () => {

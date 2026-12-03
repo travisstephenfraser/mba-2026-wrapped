@@ -35,8 +35,8 @@ function status(text) {
 }
 
 const ONBOARD = [
-  ["What we read", "Your Google Calendar events and the To / Cc / Date of emails you sent in 2026. Read-only. Never email bodies, never received mail."],
-  ["Where it goes", "Stats are computed in your browser. Calendar event titles (email addresses removed) and totals go to Claude, Anthropic's AI, once, to write your cards. We store nothing, and your Google access is revoked when your wrap is done."],
+  ["What we read", "Your Google Calendar events, and the To / Cc / Date / Subject of emails you sent in 2026. Read-only. Never email bodies, never received mail."],
+  ["Where it goes", "Stats are computed in your browser. Subject lines never leave it; they're only scanned for business-speak, and just the counts go out. Calendar event titles (email addresses removed) and totals go to Claude, Anthropic's AI, once, to write your cards. We store nothing, and your Google access is revoked when your wrap is done."],
   ["Limits", "Unofficial student project, not endorsed by Haas. Heuristics can miscount. Partiful only shows up if the event made it onto your Google Calendar. Google will call this an internal Berkeley app."],
 ];
 

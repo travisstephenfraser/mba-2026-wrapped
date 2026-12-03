@@ -105,7 +105,7 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
   const out = [];
   let next = 0;
   let done = 0;
-  const meta = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date";
+  const meta = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject";
   const worker = async () => {
     while (next < ids.length) {
       const id = ids[next++];
@@ -113,7 +113,8 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
         const m = await getJSON(`${GMAIL}/messages/${id}?${meta}`, token, opts);
         const h = m.payload?.headers || [];
         const d = new Date(header(h, "date"));
-        out.push({ date: isNaN(d) ? null : d.toISOString(), to: emails(header(h, "to")), cc: emails(header(h, "cc")) });
+        // Subject is kept for the local jargon count; m.snippet (body text) is deliberately ignored.
+        out.push({ date: isNaN(d) ? null : d.toISOString(), to: emails(header(h, "to")), cc: emails(header(h, "cc")), subject: header(h, "subject") });
       } catch {
         // one unreadable message shouldn't sink the wrap
       }
