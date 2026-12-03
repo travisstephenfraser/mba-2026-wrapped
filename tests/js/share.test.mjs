@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { shareTiles } from "../../public/js/share.js";
+
+const pub = {
+  class_hours: 312.5, coffee_chats: 47, busiest_week: { hours: 61.5, week_of: "2026-10-12" },
+  latest_night: { end_local: "01:30", date: "2026-03-04" }, b2b_streak: 6,
+  top_classmate: { shared_meetings: 14, emails: 22 }, career_genre: { genre: "consulting", share_pct: 42 },
+  partiful: { events: 59 }, totals: { events: 1104, meeting_hours: 890, sent_emails: 1204 }, cohort: "Gold", titles: [],
+};
+const priv = { first_name: "Travis", top_classmate: "Sam", company_1: "Mckinsey", company_2: "Bain" };
+const copy = { share: { promotion: "Chief Coffee-Chat Officer" }, cohort: { match: "Axe" }, dlp: { principle: "Students Always" } };
+const texts = (tiles) => tiles.flatMap((t) => [t.big, t.label]);
+
+test("names stay off the share image by default", () => {
+  const all = texts(shareTiles(pub, priv, copy, { includeNames: false }));
+  for (const name of ["Sam", "Mckinsey", "Bain"]) assert.equal(all.some((t) => String(t).includes(name)), false, name);
+});
+
+test("includeNames puts the top classmate on a tile", () => {
+  const all = texts(shareTiles(pub, priv, copy, { includeNames: true }));
+  assert.ok(all.includes("Sam"));
+});
+
+test("at most 7 tiles, promotion first", () => {
+  const tiles = shareTiles(pub, priv, copy, { includeNames: false });
+  assert.ok(tiles.length <= 7);
+  assert.equal(tiles[0].big, "Chief Coffee-Chat Officer");
+});
+
+test("absent stats produce no tiles and never a zero", () => {
+  const tiles = shareTiles({ totals: { events: 3, meeting_hours: 2, sent_emails: null }, cohort: null, titles: [] }, { first_name: "A" }, { share: { promotion: "Chief Napper" } }, {});
+  assert.equal(tiles.some((t) => /hours in class|coffee/i.test(t.label)), false);
+  assert.equal(tiles.some((t) => t.big === "0"), false);
+});
+
+test("tiles use brand colors that stand out from the blue background", () => {
+  for (const t of shareTiles(pub, priv, copy, {})) assert.ok(["#FDB515", "#F2F2F2"].includes(t.bg), t.bg);
+});

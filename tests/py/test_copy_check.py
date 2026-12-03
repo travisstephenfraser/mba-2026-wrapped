@@ -101,3 +101,9 @@ def test_partiful_card_needs_its_stat_and_fallback_covers_it():
     assert "partiful" in fb
     assert validate_copy(fb, s) == []
     assert "host" not in str(fb["partiful"]).lower()
+
+
+def test_digits_inside_placeholders_are_not_numbers():
+    c = good_copy()
+    c["coffee_chats"]["body"] = "{company_1} and {company_2} could recite your questions."
+    assert validate_copy(c, FULL) == []

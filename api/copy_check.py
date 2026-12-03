@@ -59,6 +59,7 @@ def allowed_numbers(stats: dict) -> set[str]:
 
 
 def _numbers_in(text: str) -> list[str]:
+    text = PH_RE.sub(" ", text)  # {company_1} is a placeholder, not the number 1
     times = TIME_RE.findall(text)
     rest = TIME_RE.sub(" ", text)
     return times + [n.rstrip(",") for n in NUM_RE.findall(rest)]

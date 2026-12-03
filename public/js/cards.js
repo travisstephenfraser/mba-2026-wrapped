@@ -52,6 +52,15 @@ export function render(root, cards, priv) {
     if (c.body) sheet.append(el("p", "body", fillPlaceholders(c.body, priv)));
     if (c.sticker) sheet.append(el("span", "sticker", fillPlaceholders(c.sticker, priv)));
     if (c.id === "share" && c.promotion) sheet.append(el("div", "promo", fillPlaceholders(c.promotion, priv)));
+    if (c.id === "share") {
+      const lab = el("label", "ob-row");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = root.dataset.includeNames === "1";
+      box.onchange = () => { root.dataset.includeNames = box.checked ? "1" : ""; };
+      lab.append(box, document.createTextNode(" Include names on the image"));
+      sheet.append(lab);
+    }
 
     const nav = el("nav", "controls");
     const prev = el("button", "btn", "←");
@@ -61,7 +70,7 @@ export function render(root, cards, priv) {
     next.disabled = i === cards.length - 1;
     prev.onclick = () => go(-1);
     next.onclick = () => go(1);
-    share.onclick = () => root.dispatchEvent(new CustomEvent("share"));
+    share.onclick = () => root.dispatchEvent(new CustomEvent("share", { detail: { includeNames: root.dataset.includeNames === "1" } }));
     nav.append(prev, share, next);
     sheet.append(nav);
     card.append(sheet);

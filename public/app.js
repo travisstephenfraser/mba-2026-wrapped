@@ -2,6 +2,7 @@ import { cardModels, render } from "./js/cards.js";
 import { signIn, revoke, fetchProfile } from "./js/auth.js";
 import { fetchCalendarEvents, fetchSentHeaders } from "./js/google.js";
 import { buildStats } from "./js/stats/index.js";
+import { shareTiles, downloadShare } from "./js/share.js";
 
 const root = document.getElementById("app");
 
@@ -18,6 +19,14 @@ async function getCopy(publicStats) {
   });
   if (!r.ok) throw new Error(`copy ${r.status}`);
   return (await r.json()).copy;
+}
+
+let shareHandler = null;
+function showDeck(pub, priv, copy) {
+  if (shareHandler) root.removeEventListener("share", shareHandler);
+  shareHandler = (e) => downloadShare(shareTiles(pub, priv, copy, { includeNames: !!e.detail?.includeNames }), priv.first_name || "You");
+  root.addEventListener("share", shareHandler);
+  render(root, cardModels(copy), priv);
 }
 
 function status(text) {
@@ -80,7 +89,7 @@ async function run(cohort) {
     const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort });
     if (new URLSearchParams(location.search).has("debug")) console.table(stats.dropped);
     const copy = await getCopy(stats.public);
-    render(root, cardModels(copy), stats.private);
+    showDeck(stats.public, stats.private, copy);
   } catch (e) {
     status(`Something went wrong: ${e.message}`);
   } finally {
@@ -91,7 +100,7 @@ async function run(cohort) {
 async function main() {
   if (new URLSearchParams(location.search).has("fixture")) {
     const { public: pub, private: priv } = await (await fetch("/fixtures/stats.json")).json();
-    render(root, cardModels(await getCopy(pub)), priv);
+    showDeck(pub, priv, await getCopy(pub));
     return;
   }
   onboarding();
