@@ -71,6 +71,8 @@ Env vars live on Vercel production only. Changing one requires a redeploy. Pipe 
 
 ## Working conventions
 
+- **The repo is public** so users can audit data handling. `bash scripts/privacy-scan.sh` (also CI on every push and PR) fails on secrets, real Partiful links, tracked user-data files, or non-noreply commit emails, across tree and history. Never commit real calendar or mail data: tests and screenshots use synthetic names (`?fixture=1`). Commits use the GitHub noreply email (repo-local git config).
+
 - Changes to stats go test-first. The regression suites for the independent measurement audit and the code review are `tests/js/audit-*.test.mjs` and the `CR*`-named tests; keep them green.
 - Verify heuristic changes against real data with `?debug=1`. It lists, by title, every repeated series with whether it counted as class and why, plus coffee chats, Partiful, jargon, top-classmate candidates, the Gmail read diagnostics, and dropped cards.
 - Calibration (`docs/calibration.md`) is the launch gate. Only the owner's account has been hand-checked so far; record real numbers for 2–3 other students before sharing widely.

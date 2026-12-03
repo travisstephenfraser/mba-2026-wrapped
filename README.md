@@ -1,12 +1,14 @@
 # MBA 2026 Wrapped (unofficial)
 
+[![ci](https://github.com/travisstephenfraser/mba-2026-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/travisstephenfraser/mba-2026-wrapped/actions/workflows/ci.yml)
+
 **A Spotify-Wrapped-style story deck of an MBA student's year, computed in their own browser from read-only Google Calendar and sent-mail headers.**
 
 MBA 2026 Wrapped turns a Berkeley Haas MBA student's 2026 into a tap-through deck: hours in class, meetings and coffee chats, busiest week, latest night, back-to-back streak, top classmate, signature business-speak phrase, career genre, Partiful events, cohort energy, and a Defining Leadership Principle match. It ends with a shareable 1080×1920 PNG. It is for Haas classmates, who sign in with their berkeley.edu Google account.
 
 The idea that shaped it: **the browser does all the data work, and the server only writes words.** Every number on a card is computed client-side from the user's own data. Claude writes the jokes around the numbers and is forbidden from writing numbers at all; a validator rejects any digit or number word. Names, email addresses, subject lines and event descriptions never leave the browser.
 
-Status: live pilot. Unofficial and student-made; not affiliated with or endorsed by UC Berkeley Haas.
+Status: live pilot. Unofficial and student-made; not affiliated with or endorsed by UC Berkeley Haas. **The code is public so anyone can check exactly what the app does with their data**: start with [Authentication and data handling](#authentication-and-data-handling) and `public/js/stats/index.js`.
 
 The project was built with Claude Code (commits carry a `Co-Authored-By` trailer). Agents working in this repo should start with [`CLAUDE.md`](CLAUDE.md).
 
@@ -17,7 +19,7 @@ Frontend  Vanilla ES modules, no build step, no npm dependencies
 Backend   Flask 3.1 on Vercel's Python runtime (one endpoint calls Claude)
 Auth      Google Identity Services, read-only Calendar + Gmail scopes (Internal app, berkeley.edu)
 AI        Claude Sonnet 5.5 via the Anthropic Python SDK, structured JSON output
-Tests     157 passing, 0 skipped (126 JS via node --test, 31 Python via pytest)
+Tests     157 passing, 0 skipped (126 JS via node --test, 31 Python via pytest), plus a CI privacy scan
 Checked   2026-12-02: live URL answered HTTP 200
 ```
 
@@ -40,11 +42,13 @@ Checked   2026-12-02: live URL answered HTTP 200
 
 ## Product walkthrough
 
-1. ![Onboarding](docs/screenshots/01-onboarding.png) *(screenshot pending)* The disclaimer states what is read, where it goes, and the limits before sign-in is enabled.
-2. ![Loading](docs/screenshots/02-loading.png) *(screenshot pending)* A real progress bar with a measured time estimate while Gmail headers are read.
-3. ![Stat card](docs/screenshots/03-stat-card.png) *(screenshot pending)* The big number comes from the stats; Claude's copy around it contains no digits.
-4. ![Share image](docs/screenshots/04-share-png.png) *(screenshot pending)* The 1080×1920 share PNG; classmate names are off unless the user opts in.
-5. ![Calibration view](docs/screenshots/05-debug.png) *(screenshot pending)* `?debug=1` shows, by title, which events counted toward each stat and why.
+1. ![Onboarding](docs/screenshots/01-onboarding.png) The disclaimer states what is read, where it goes, and the limits before sign-in is enabled.
+2. ![Loading](docs/screenshots/02-loading.png) A real progress bar with a measured time estimate while Gmail headers are read.
+3. ![Stat card](docs/screenshots/03-stat-card.png) The big number comes from the stats; Claude's copy around it contains no digits.
+4. ![Share image](docs/screenshots/04-share-png.png) The 1080×1920 share PNG; classmate names are off unless the user opts in.
+5. ![Calibration view](docs/screenshots/05-debug.png) `?debug=1` shows, by title, which events counted toward each stat and why.
+
+Screenshots use the `?fixture=1` sample data and synthetic events; no real student data appears.
 
 ## Features
 
@@ -116,6 +120,8 @@ Ownership rule: there is nothing to own. The app stores no user data; each wrap 
 
 The Google access token is held in browser memory, sent only to googleapis.com, and revoked after fetching. It never reaches this app's server.
 
+**Enforced in CI:** `scripts/privacy-scan.sh` runs on every push and pull request (`.github/workflows/ci.yml`) and fails the build when the tree or full history contains a secret-like string, a real Partiful event link, a tracked user-data file (`.env`, `.ics`, `.mbox`, `.har`, recordings, databases, `feed/`), or a non-noreply commit email. A grep error fails the scan rather than passing it. `.gitignore` blocks the same file types locally.
+
 ## Local setup
 
 Requires Python 3.10+ (developed on 3.14) with `pip`, and Node 22+ (developed on 26, for `node --test` with a glob). There are no npm packages.
@@ -181,7 +187,18 @@ $ node --test 'tests/js/*.test.mjs'
 $ .venv/bin/pytest tests/py -q
 31 passed in 0.50s
 ```
-(Output trimmed to the summary lines.)
+(Output trimmed to the summary lines.) CI runs both suites on Node 24 and Python 3.12, plus the privacy scan.
+
+**Privacy scan plants.** In a throwaway clone, each leak type was planted alone. The scan failed for the stated reason every time and passed again once the plant was removed:
+
+| Plant | Scan result |
+|---|---|
+| fake Anthropic-style key in a tracked file | fail: secret-like strings in tree |
+| same key committed, then deleted (history only) | fail: secret or real event link in git history |
+| real-looking Partiful invite link | fail: real Partiful event links in tree |
+| force-added `.env` | fail: forbidden files tracked |
+| force-added `.ics` calendar export | fail: forbidden files tracked |
+| commit with a personal email address | fail: non-noreply commit emails |
 
 **Falsification.** Each guard was disabled on a scratch copy of the repo, never in the working tree, and the suite was run:
 
@@ -225,13 +242,12 @@ Measured 2026-12-02 from one call each on a realistic input (about 6k input toke
 - **Gmail throttling.** About 1% of reads can still fail after retries, which is under the 2% cutoff. A 3,000-email folder takes about 75 seconds. Next: tune concurrency against Gmail's per-user limits.
 - **Berkeley-only.** The OAuth app is Internal to the berkeley.edu org. Opening it to other schools would need Google verification and a security assessment for the restricted Gmail scope.
 - **Deferred hardening.** No content-security-policy headers yet. The rate limiter is per instance. A Google revoke callback that never fires can stall a finished scan.
-- **Screenshots pending** in this README.
 - **Vulnerability reports:** contact the repository owner through GitHub.
 
 ## License
 
-No license chosen yet; all rights reserved by default.
+MIT. See [`LICENSE`](LICENSE).
 
 ## Contributing
 
-Not accepting outside contributions.
+Issues are welcome, especially reports of anything the app reads or sends that the onboarding text doesn't say. Pull requests must pass CI, including the privacy scan. Never include real calendar or mail data: tests use synthetic names only.
