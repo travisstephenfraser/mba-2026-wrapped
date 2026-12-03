@@ -1,0 +1,61 @@
+:root {
+  --blue: #003057; --gold: #FDB515; --white: #FFFFFF; --paper: #F2F2F2;
+  --mid: #808080; --ink: #434545;
+  --display: "Barlow Condensed", Arial, Helvetica, sans-serif;
+  --head: "Barlow", Arial, Helvetica, sans-serif;
+  --body: "Inter", Arial, Helvetica, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--body); color: var(--ink); }
+#app { position: fixed; inset: 0 0 28px 0; display: grid; place-items: center; }
+.loading { color: var(--paper); }
+.disclaimer { position: fixed; bottom: 0; left: 0; right: 0; height: 28px; line-height: 28px; text-align: center;
+  font-size: 11px; color: var(--mid); background: #0b1622; }
+
+.deck { position: relative; width: min(96vw, 1200px); aspect-ratio: 16 / 10; max-height: calc(100vh - 48px);
+  perspective: 2200px; }
+.card { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; }
+.field-blue { background: var(--blue); color: var(--gold); }
+.field-gold { background: var(--gold); color: var(--blue); }
+.field { position: absolute; inset: -4% -10%; display: flex; flex-direction: column; justify-content: center;
+  font-family: var(--display); font-weight: 900; font-size: clamp(80px, 22vh, 260px); line-height: .82;
+  text-transform: uppercase; letter-spacing: -.02em; white-space: nowrap; user-select: none; }
+.field-row:nth-child(even) { transform: translateX(-18%); }
+
+.sheet { position: absolute; top: 4%; right: 3%; bottom: 4%; width: 58%; background: var(--paper);
+  border-radius: 6px; padding: 28px 40px 88px; display: flex; flex-direction: column; justify-content: center;
+  gap: 14px; color: var(--ink); box-shadow: -18px 0 40px rgba(0,0,0,.25);
+  clip-path: polygon(0 0,100% 0,100% 94%,92% 96%,80% 93.5%,66% 97%,52% 94%,38% 97.5%,24% 94.5%,10% 97%,0 95%); }
+.topbar { position: absolute; top: 22px; left: 40px; right: 32px; display: flex; justify-content: space-between; align-items: center; }
+.dots { display: flex; gap: 6px; }
+.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--mid); opacity: .5; }
+.dot.on { background: var(--blue); opacity: 1; transform: scale(1.4); }
+.label { font-family: var(--display); font-weight: 700; letter-spacing: .04em; color: var(--blue); }
+.kicker { align-self: flex-start; background: var(--gold); color: var(--blue); font-size: 12px; font-weight: 500; padding: 3px 8px; }
+.headline { font-family: var(--head); font-weight: 800; color: var(--blue); font-size: clamp(28px, 4.4vw, 56px); line-height: 1.02; margin: 0; }
+.body { font-size: 15px; line-height: 1.5; max-width: 42ch; margin: 0; }
+.sticker { align-self: flex-start; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .08em;
+  color: var(--blue); background: #dce6f0; padding: 4px 12px; border-radius: 999px; transform: rotate(-4deg); }
+.promo { font-family: var(--display); font-weight: 900; font-size: 28px; color: var(--gold); background: var(--blue);
+  padding: 10px 16px; align-self: flex-start; transform: rotate(2deg); }
+.controls { position: absolute; bottom: 40px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+.btn { font: 500 14px var(--body); background: var(--ink); color: var(--white); border: 0; border-radius: 999px;
+  min-width: 40px; height: 36px; padding: 0 14px; cursor: pointer; }
+.btn:disabled { opacity: .3; cursor: default; }
+.btn.share { background: var(--blue); }
+
+/* page-curl: outgoing card peels from the right edge */
+.curl-out { z-index: 2; transform-origin: left center; animation: curl 650ms cubic-bezier(.5,0,.3,1) forwards; }
+@keyframes curl {
+  0%   { transform: rotateY(0) ; filter: brightness(1); }
+  60%  { filter: brightness(.85); }
+  100% { transform: rotateY(-105deg) translateX(-4%); filter: brightness(.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .curl-out { animation: fade 200ms forwards; }
+  @keyframes fade { to { opacity: 0; } }
+}
+@media (max-width: 900px) {
+  .deck { aspect-ratio: 9 / 16; width: min(96vw, 520px); }
+  .sheet { left: 4%; right: 4%; width: auto; top: 30%; }
+}

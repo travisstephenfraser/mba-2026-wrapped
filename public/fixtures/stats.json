@@ -1,0 +1,13 @@
+{
+  "public": {
+    "class_hours": 312.5,
+    "coffee_chats": 47,
+    "busiest_week": { "hours": 61.5, "week_of": "2026-10-12" },
+    "latest_night": { "end_local": "01:30", "date": "2026-03-04" },
+    "b2b_streak": 6,
+    "totals": { "events": 1104, "meeting_hours": 890.0, "sent_emails": 1204 },
+    "cohort": "Gold",
+    "titles": ["MBA 205 Leading People", "Coffee chat", "Consulting Club case prep"]
+  },
+  "private": { "first_name": "Travis", "top_classmate": "Sam", "company_1": "Mckinsey" }
+}
