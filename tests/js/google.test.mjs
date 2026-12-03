@@ -193,3 +193,26 @@ test("fetchSentHeaders reports progress as (done, total)", async () => {
   assert.deepEqual(calls.at(-1), [2, 2]);
   assert.ok(calls.every(([, t]) => t === 2));
 });
+
+test("F10: Gmail-created events (flights, reservations) are skipped; event time zone and attendee names are kept", async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes("/users/me/calendarList")) return res({ items: [{ id: "me", primary: true, selected: true, timeZone: "America/Los_Angeles" }] });
+    return res({ items: [
+      { id: "f", iCalUID: "f", status: "confirmed", eventType: "fromGmail", summary: "Flight UA 837", start: { dateTime: "2026-05-11T22:00:00-07:00" }, end: { dateTime: "2026-05-12T01:15:00-07:00" } },
+      { id: "t", iCalUID: "t", status: "confirmed", summary: "Company visit", start: { dateTime: "2026-05-12T15:00:00+09:00", timeZone: "Asia/Tokyo" }, end: { dateTime: "2026-05-12T17:30:00+09:00", timeZone: "Asia/Tokyo" },
+        attendees: [{ email: "me@berkeley.edu", self: true, responseStatus: "accepted" }, { email: "jdoe@berkeley.edu", displayName: "Jordan Doe", responseStatus: "accepted" }] },
+    ] });
+  };
+  const { events } = await fetchCalendarEvents("tok", { fetchImpl });
+  assert.deepEqual(events.map((e) => e.summary), ["Company visit"]);
+  assert.equal(events[0].timeZone, "Asia/Tokyo");
+  assert.equal(events[0].attendees[1].name, "Jordan Doe");
+});
+
+test("F12: retry backoff has jitter so parallel readers don't retry in lockstep", async () => {
+  const waits = [];
+  let n = 0;
+  const fetchImpl = async (url) => (url.includes("/messages?") ? res({ messages: [{ id: "m" }] }) : (n++ < 1 ? res({}, 429) : okMsg()));
+  await fetchSentHeaders("tok", { fetchImpl, sleep: async (ms) => { waits.push(ms); }, minIntervalMs: 0, random: () => 1 });
+  assert.deepEqual(waits, [1250]); // 1000 * 2^0 * (0.75 + 0.5 * 1)
+});

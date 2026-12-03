@@ -3,7 +3,7 @@ const CAL = "https://www.googleapis.com/calendar/v3";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const YEAR_START = "2026-01-01";
 const SKIP_CAL = /#holiday|#contacts|#weeknum/;
-const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime"]);
+const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime", "fromGmail"]); // fromGmail = flights, reservations
 const EMAIL_G = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const MAX_IN_FLIGHT = 5; // Gmail answers 403 rateLimitExceeded when too many reads are in flight (10 bounced ~38%, 2026-12-02)
 const MAX_RETRIES = 5;
@@ -19,7 +19,7 @@ export function isGmailIncomplete(diag) {
   return !!diag?.listed && diag.failed / diag.listed >= INCOMPLETE_SHARE;
 }
 
-async function getJSON(url, token, { fetchImpl, sleep, diag }) {
+async function getJSON(url, token, { fetchImpl, sleep, diag, random = Math.random }) {
   for (let attempt = 0; ; attempt++) {
     const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
     if (r.ok) return r.json();
@@ -43,7 +43,7 @@ async function getJSON(url, token, { fetchImpl, sleep, diag }) {
       throw err;
     }
     if (diag) diag.retries += 1;
-    await sleep(1000 * 2 ** attempt);
+    await sleep(Math.round(1000 * 2 ** attempt * (0.75 + 0.5 * random()))); // jitter: workers don't retry in lockstep
   }
 }
 
@@ -55,6 +55,7 @@ function localDate(iso, tz) {
 export function mapEvent(item) {
   const attendees = (item.attendees || []).map((a) => ({
     email: String(a.email || "").toLowerCase(), self: !!a.self, resource: !!a.resource, responseStatus: a.responseStatus || null,
+    name: a.displayName || null,
   }));
   const me = attendees.find((a) => a.self);
   return {
@@ -63,6 +64,7 @@ export function mapEvent(item) {
     start: item.start?.dateTime || item.start?.date,
     end: item.end?.dateTime || item.end?.date,
     allDay: !item.start?.dateTime,
+    timeZone: item.start?.timeZone || null,
     summary: item.summary || "",
     location: item.location || "",
     description: item.description || "",
@@ -108,9 +110,9 @@ const emails = (s) => (s.match(EMAIL_G) || []).map((x) => x.toLowerCase());
 
 // `diag` (optional) is filled with what actually happened so a partial read can never pass as complete.
 export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {},
-  minIntervalMs = MIN_INTERVAL_MS, now = Date.now } = {}) {
+  minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random } = {}) {
   Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {} });
-  const opts = { fetchImpl, sleep, diag };
+  const opts = { fetchImpl, sleep, diag, random };
   const ids = [];
   let pageToken = "";
   do {
