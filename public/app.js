@@ -42,7 +42,7 @@ const ONBOARD = [
 
 function onboarding() {
   const card = el("section", "onboard");
-  card.append(el("span", "kicker", "Unofficially presenting"), el("h1", "headline", "MBA Wrapped 2026"));
+  card.append(el("span", "kicker", "Unofficially presenting"), el("h1", "headline", "MBA 2026 Wrapped"));
   for (const [h, p] of ONBOARD) {
     const block = el("div", "ob-block");
     block.append(el("h2", "ob-h", h), el("p", "body", p));

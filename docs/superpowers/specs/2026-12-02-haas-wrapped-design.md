@@ -1,4 +1,4 @@
-# MBA Wrapped (unofficial) — Design
+# MBA 2026 Wrapped (unofficial) — Design
 
 Date: 2026-12-02 · Owner: Travis · Status: approved 2026-12-02 · Launch: on or before 2026-12-12
 
@@ -222,8 +222,8 @@ restricted, scope); drop top classmate's email component and derive career genre
 - **Polish backlog (after skeleton):** richer animations; more interesting, culture-heavy questions
   and cards (DLP match depth, cohort lore).
 
-- **Name (resolved 2026-12-02):** product and OAuth app are "MBA Wrapped (unofficial)", web client
-  `mba-wrapped-web`, to keep the Haas name out of the product title. Descriptive references to Haas
+- **Name (resolved 2026-12-02):** product and OAuth app are "MBA 2026 Wrapped (unofficial)", web client
+  `mba-2026-wrapped-web`, to keep the Haas name out of the product title. Descriptive references to Haas
   in copy stay, with the not-affiliated footer.
 
 ## Left to the builder

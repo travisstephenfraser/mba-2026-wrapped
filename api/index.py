@@ -1,4 +1,4 @@
-"""MBA Wrapped API. One job: turn counts-only stats into card copy."""
+"""MBA 2026 Wrapped API. One job: turn counts-only stats into card copy."""
 import sys
 from pathlib import Path
 

@@ -59,7 +59,7 @@ export function drawShare(canvas, tiles, firstName) {
   ctx.fillText(`${firstName.toUpperCase()}'S 2026`, 60, 210);
   ctx.font = '700 40px "Barlow Condensed", Arial';
   ctx.fillStyle = PAPER;
-  ctx.fillText("MBA WRAPPED (UNOFFICIAL)", 64, 270);
+  ctx.fillText("MBA 2026 WRAPPED (UNOFFICIAL)", 64, 270);
 
   const pad = 40;
   const colW = (W - 60 * 2 - pad) / 2;
@@ -100,7 +100,7 @@ export async function downloadShare(tiles, firstName) {
   const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "mba-wrapped-2026.png";
+  a.download = "mba-2026-wrapped.png";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
