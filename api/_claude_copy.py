@@ -3,7 +3,7 @@ import json
 
 import anthropic
 
-from api.copy_check import DLPS, COHORT_MATCHES, STAT_CARDS, CARD_IDS
+from api._copy_check import DLPS, COHORT_MATCHES, STAT_CARDS, CARD_IDS
 
 MODEL = "claude-sonnet-5-5"
 

@@ -1,8 +1,8 @@
 import pytest
 
 import api.index as idx
-from api.copy_check import validate_copy
-from api.templates import fallback_copy
+from api._copy_check import validate_copy
+from api._templates import fallback_copy
 
 STATS = {"coffee_chats": 42, "totals": {"events": 900, "meeting_hours": 610.5, "sent_emails": 1204},
          "cohort": "Gold", "titles": ["Lunch @ Chou", "Coffee chat"]}

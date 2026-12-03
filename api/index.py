@@ -1,5 +1,9 @@
 """MBA Wrapped API. One job: turn counts-only stats into card copy."""
+import sys
 from pathlib import Path
+
+# Vercel runs api/index.py as the entrypoint; make the repo root importable so `api._*` helpers resolve.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from flask import Flask, jsonify, request, send_from_directory
 
@@ -16,9 +20,9 @@ import os
 import time
 from collections import defaultdict, deque
 
-from api.claude_copy import generate_copy
-from api.copy_check import EMAIL_RE, validate_copy
-from api.templates import fallback_copy
+from api._claude_copy import generate_copy
+from api._copy_check import EMAIL_RE, validate_copy
+from api._templates import fallback_copy
 
 PUBLIC_KEYS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
                "top_classmate", "jargon", "career_genre", "partiful", "totals", "cohort", "titles"}

@@ -1,5 +1,5 @@
 """Deterministic fallback copy: used when Claude is unavailable or its copy fails validation."""
-from api.copy_check import DLPS, COHORT_MATCHES
+from api._copy_check import DLPS, COHORT_MATCHES
 
 
 def _n(x):

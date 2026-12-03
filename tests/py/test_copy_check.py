@@ -1,7 +1,7 @@
 import copy as _copy
 
-from api.copy_check import validate_copy, allowed_numbers, DLPS
-from api.templates import fallback_copy
+from api._copy_check import validate_copy, allowed_numbers, DLPS
+from api._templates import fallback_copy
 
 FULL = {
     "class_hours": 312.5, "coffee_chats": 142,
