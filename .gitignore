@@ -1,9 +1,66 @@
-.venv/
-__pycache__/
-.pytest_cache/
-.vercel
-.env*
-feed/
-.superpowers/
-.DS_Store
+# This repo is PUBLIC so anyone can audit what the app does with their data.
+# Nothing personal, nothing secret, and no real calendar/mail data ever gets committed.
+
+# --- secrets and credentials (never commit; .env.example holds names only) ---
+.env
+.env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+client_secret*.json
+service-account*.json
+token*.json
+*.token
+.npmrc
+.pypirc
+.netrc
+
+# --- real user data: exports, dumps, recordings, traces ---
+feed/
+data/
+exports/
+*.ics
+*.mbox
+*.eml
+*.har
+*.har.json
+*.mov
+*.mp4
+*.webm
+*.m4a
+*.wav
+*.zip
+*.tar
+*.tar.gz
+*.sqlite
+*.sqlite3
+*.db
+calendar*.json
+gmail*.json
+events*.json
+!public/fixtures/*.json
+# screenshots only from the README folder, captured with ?fixture=1 synthetic data
+*.png
+*.jpg
+*.jpeg
+*.heic
+!public/**/*.png
+!docs/screenshots/*.png
+
+# --- local tooling and agent scratch ---
+.superpowers/
+.claude/settings.local.json
+.vercel
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+*.log
+.DS_Store
+.idea/
+.vscode/
