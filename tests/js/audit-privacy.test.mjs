@@ -30,7 +30,7 @@ test("F4: EMAIL_RE matches non-ASCII addresses like the server does", () => {
 
 test("F7: the user's name reaches the alias check through buildStats", () => {
   const sent = Array.from({ length: 10 }, () => ({ date: "2026-03-01T00:00:00Z", to: ["jane.smith@haas.berkeley.edu"], cc: [], subject: "" }));
-  const r = buildStats({ events: [], sent, selfEmail: "jsmith01@berkeley.edu", firstName: "Travis", selfName: "Jane Smith", tz: "America/Los_Angeles" });
+  const r = buildStats({ events: [], sent, selfEmail: "jsmith01@berkeley.edu", firstName: "Jane", selfName: "Jane Smith", tz: "America/Los_Angeles" });
   assert.equal("top_classmate" in r.public, false);
 });
 
