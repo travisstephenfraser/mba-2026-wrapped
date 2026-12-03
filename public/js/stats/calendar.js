@@ -1,0 +1,106 @@
+// Pure calendar stats. All local-time math uses the calendar's IANA time zone, never the browser's.
+const HOUR = 3_600_000;
+const MIN = 60_000;
+const CLASS_TITLE = /\b(MBA|EWMBA|UGBA)\s?\d{3}[A-Z]?\b/i;
+const CLASS_PLACE = /Chou|Cheit|Spieker|Haas/i;
+const COFFEE_TITLE = /coffee|chat|catch ?up/i;
+
+const r1 = (x) => Math.round(x * 10) / 10;
+const dur = (e) => new Date(e.end) - new Date(e.start);
+
+export function countable(events) {
+  return events.filter((e) => !e.allDay && e.selfResponse !== "declined" && dur(e) > 0 && dur(e) <= 4 * HOUR);
+}
+
+const fmtCache = new Map();
+function local(iso, tz) {
+  if (!fmtCache.has(tz)) {
+    fmtCache.set(tz, new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short",
+    }));
+  }
+  const p = Object.fromEntries(fmtCache.get(tz).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, hh: +p.hour, mm: +p.minute, weekday: p.weekday };
+}
+
+function mondayOf(dateStr, weekday) {
+  const back = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[weekday];
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
+export function isClass(e) {
+  return e.recurring && (CLASS_TITLE.test(e.summary || "") || CLASS_PLACE.test(e.location || ""));
+}
+
+export function classHours(events, tz) {
+  return r1(countable(events).filter(isClass).reduce((s, e) => s + dur(e), 0) / HOUR);
+}
+
+export function meetingHours(events, tz) {
+  return r1(countable(events).reduce((s, e) => s + dur(e), 0) / HOUR);
+}
+
+export function coffeeChats(events, tz) {
+  const hits = countable(events).filter((e) => {
+    const m = dur(e) / MIN;
+    if (m < 15 || m > 45) return false;
+    const others = (e.attendees || []).filter((a) => !a.self && !a.resource);
+    return others.length === 1 || COFFEE_TITLE.test(e.summary || "");
+  });
+  return { count: hits.length, events: hits };
+}
+
+export function busiestWeek(events, tz) {
+  const weeks = new Map();
+  for (const e of countable(events)) {
+    const l = local(e.start, tz);
+    const wk = mondayOf(l.date, l.weekday);
+    weeks.set(wk, (weeks.get(wk) || 0) + dur(e));
+  }
+  let best = null;
+  for (const [weekOf, ms] of weeks) if (!best || ms > best.ms) best = { weekOf, ms };
+  return best ? { hours: r1(best.ms / HOUR), weekOf: best.weekOf } : null;
+}
+
+export function latestNight(events, tz) {
+  let best = null;
+  for (const e of countable(events)) {
+    const l = local(e.end, tz);
+    const score = (l.hh * 60 + l.mm - 300 + 1440) % 1440; // minutes since 05:00
+    if (!best || score > best.score) best = { score, l };
+  }
+  if (!best) return null;
+  const pad = (x) => String(x).padStart(2, "0");
+  return { endLocal: `${pad(best.l.hh)}:${pad(best.l.mm)}`, date: best.l.date };
+}
+
+export function b2bStreak(events, tz) {
+  const byDay = new Map();
+  for (const e of countable(events)) {
+    const d = local(e.start, tz).date;
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(e);
+  }
+  let best = 0;
+  for (const day of byDay.values()) {
+    day.sort((a, b) => new Date(a.start) - new Date(b.start));
+    let run = 1;
+    let end = new Date(day[0].end);
+    best = Math.max(best, 1);
+    for (let i = 1; i < day.length; i++) {
+      const s = new Date(day[i].start);
+      if (s - end <= 10 * MIN) {
+        run += 1;
+        end = new Date(Math.max(end, new Date(day[i].end)));
+      } else {
+        run = 1;
+        end = new Date(day[i].end);
+      }
+      best = Math.max(best, run);
+    }
+  }
+  return best;
+}

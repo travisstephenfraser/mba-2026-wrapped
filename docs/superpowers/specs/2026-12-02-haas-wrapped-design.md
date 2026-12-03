@@ -202,6 +202,12 @@ restricted, scope); drop top classmate's email component and derive career genre
 
 ## Open items (Travis)
 
+- **Gate 0 progress (2026-12-02):** Rubrica's GCP project is under the berkeley.edu org, so Haas
+  Wrapped will be created there with an **Internal** consent screen (no 100-user cap, no waitlist)
+  pending the actual consent test with `gmail.readonly`.
+- **Polish backlog (after skeleton):** richer animations; more interesting, culture-heavy questions
+  and cards (DLP match depth, cohort lore).
+
 - **Name.** Haas brand policy bars independent groups from using the Haas name and says uses that
   might imply endorsement need a check with UC Berkeley BCBP (the campus brand-protection office).
   "Haas Wrapped" with the disclaimer is likely fine for a student project, but it is his risk call.
