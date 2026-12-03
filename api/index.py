@@ -23,8 +23,9 @@ from time import monotonic
 from collections import defaultdict, deque
 
 from api._claude_copy import generate_copy
-from api._copy_check import EMAIL_RE, validate_copy
+from api._copy_check import EMAIL_RE, card_problems, problem_kind, validate_copy
 from api._templates import fallback_copy
+from api._personas import PERSONAS
 
 PUBLIC_KEYS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
                "top_classmate", "jargon", "career_genre", "partiful", "totals", "cohort", "titles"}
@@ -48,6 +49,9 @@ def _shape_problems(s: dict) -> list[str]:
     for k, fields in shapes.items():
         if k in s and not (isinstance(s[k], dict) and all(isinstance(s[k].get(f), t) for f, t in fields.items())):
             bad.append(k)
+    if isinstance(s.get("career_genre"), dict) and (
+            s["career_genre"].get("genre") not in PERSONAS or s["career_genre"].get("runner_up") not in (None, *PERSONAS)):
+        bad.append("career_genre")
     if "jargon" in s:
         j = s["jargon"]
         ok = isinstance(j, dict) and isinstance(j.get("top"), list) and len(j["top"]) <= 5 and all(
@@ -112,27 +116,46 @@ def copy():
 
     t0 = monotonic()
     problems = None
+    by_card: dict = {}
+    candidate = None
     attempts = 0
     for _ in range(2):
         attempts += 1
         try:
             candidate = generate_copy(stats, problems)
         except Exception:  # any model/API failure degrades to templates; the body is never logged
+            candidate = None
             break
         try:
-            problems = validate_copy(candidate, stats) if isinstance(candidate, dict) else ["copy was not a JSON object"]
+            by_card = card_problems(candidate, stats) if isinstance(candidate, dict) else {"_": ["copy was not a JSON object"]}
         except Exception:  # a malformed card must degrade to templates, never a 500 that loses the wrap
+            candidate, by_card = None, {}
             break
+        problems = [p for ps in by_card.values() for p in ps]
         if not problems:
-            _log("claude", attempts, 0, t0)
+            _log("claude", attempts, [], t0)
             return jsonify(copy=candidate, source="claude")
         if monotonic() - t0 > RETRY_BUDGET_S:
             break
-    _log("fallback", attempts, len(problems or []), t0)
-    return jsonify(copy=fallback_copy(stats), source="fallback")
+    template = fallback_copy(stats)
+    if isinstance(candidate, dict) and "_" not in by_card:
+        # Keep every card Claude got right; only the failing ones fall back to templates.
+        merged = {cid: (candidate[cid] if cid in candidate and cid not in by_card else card) for cid, card in template.items()}
+        try:
+            ok = validate_copy(merged, stats) == []
+        except Exception:
+            ok = False
+        if ok and any(merged[cid] is candidate.get(cid) for cid in merged):
+            _log("mixed", attempts, problems or [], t0)
+            return jsonify(copy=merged, source="mixed")
+    _log("fallback", attempts, problems or [], t0)
+    return jsonify(copy=template, source="fallback")
 
 
-def _log(source: str, attempts: int, problems: int, t0: float) -> None:
-    # Counts only, never content: makes the Claude-vs-fallback rate visible in Vercel logs during launch.
-    print(json.dumps({"event": "copy", "source": source, "attempts": attempts, "problems": problems,
+def _log(source: str, attempts: int, problems: list, t0: float) -> None:
+    # Counts and categories only, never content: shows the Claude-vs-fallback rate, and why, in Vercel logs.
+    kinds: dict = {}
+    for p in problems:
+        kinds[problem_kind(p)] = kinds.get(problem_kind(p), 0) + 1
+    print(json.dumps({"event": "copy", "source": source, "attempts": attempts, "problems": len(problems), "kinds": kinds,
                       "seconds": round(monotonic() - t0, 1)}), flush=True)

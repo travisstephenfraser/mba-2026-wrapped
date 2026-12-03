@@ -1,5 +1,6 @@
 // Share image: a collage of scalloped stamp tiles on a 1080x1920 canvas. Names are off unless the user opts in.
 import { clock } from "./cards.js";
+import { ARCHETYPES } from "./stats/archetype.js";
 const BLUE = "#003057";
 const GOLD = "#FDB515";
 const PAPER = "#F2F2F2";
@@ -27,7 +28,7 @@ export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
   if (pub.b2b_streak) add(fmt(pub.b2b_streak), "MEETINGS BACK TO BACK");
   if (pub.latest_night?.end_local) add(clock(pub.latest_night.end_local), "LATEST CALENDAR EXIT");
   if (copy?.cohort?.match) add(copy.cohort.match, "COHORT ENERGY");
-  if (pub.career_genre?.genre) add(cap(pub.career_genre.genre), "CAREER GENRE");
+  if (pub.career_genre?.genre) add(ARCHETYPES[pub.career_genre.genre]?.name || cap(pub.career_genre.genre), "CAREER PERSONA");
   if (pub.busiest_week?.hours) add(fmt(pub.busiest_week.hours), "HOURS IN YOUR WORST WEEK");
   const colors = [GOLD, PAPER]; // never blue: the canvas background is Haas Blue
   return tiles.filter((t) => t.big !== "0").slice(0, MAX_TILES).map((t, i) => ({ ...t, bg: colors[i % 2] }));

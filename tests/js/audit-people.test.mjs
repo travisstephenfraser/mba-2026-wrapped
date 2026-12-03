@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { topClassmate, careerGenre, DegenerateStatError } from "../../public/js/stats/people.js";
+import { topClassmate, topCompanies, DegenerateStatError } from "../../public/js/stats/people.js";
+import { archetype } from "../../public/js/stats/archetype.js";
 import { ev, who } from "./fixtures/events.mjs";
 
 const ME = "jsmith01@berkeley.edu";
@@ -43,13 +44,13 @@ test("F7: a winner needs a minimum score of 3", () => {
   assert.throws(() => topClassmate([meet("ana.lee@berkeley.edu")], [], ME, SELF), DegenerateStatError);
 });
 
-test("F8: genre is the largest named bucket, not 'other', with a minimum share", () => {
+test("F8: persona comes from named companies; unknown domains add no signal", () => {
   const events = [meet("a@mckinsey.com"), meet("b@bain.com"), meet("c@bcg.com"),
     ...["x1.com", "x2.com", "x3.com", "x4.com", "x5.com", "x6.com", "x7.com"].map((d) => meet(`p@${d}`))];
-  const r = careerGenre(events, null, []);
-  assert.equal(r.genre, "consulting");
-  assert.equal(r.share, 0.3);
-  assert.throws(() => careerGenre(["y1.io", "y2.io", "y3.io", "y4.io", "y5.io", "y6.io", "y7.io", "y8.io", "y9.io", "a"].map((d) => meet(`p@${d}.com`)).concat([meet("q@google.com")]), null, []), DegenerateStatError);
+  const r = archetype({ events, sample: [] });
+  assert.equal(r.genre, "deck_doctor");
+  assert.equal(r.share_pct, 100);
+  assert.throws(() => archetype({ events: ["y1", "y2", "y3", "y4"].map((d) => meet(`p@${d}.com`)), sample: [] }), DegenerateStatError);
 });
 
 test("F8: declined events, >8-attendee events, and shared-calendar addresses are ignored; a domain counts once per event", () => {
@@ -57,14 +58,15 @@ test("F8: declined events, >8-attendee events, and shared-calendar addresses are
   const declined = { ...meet("d@mckinsey.com"), selfResponse: "declined" };
   const cal = meet("abc@group.calendar.google.com");
   const twoSame = meet("e@stripe.com", "f@stripe.com");
-  const r = careerGenre([big, declined, cal, twoSame], [sent("g@google.com")], []);
-  assert.equal(r.genre, "tech");
-  assert.equal(r.share, 1);
+  const third = meet("h@apple.com");
+  const r = archetype({ events: [big, declined, cal, twoSame, third], sample: [sent("g@google.com")] });
+  assert.equal(r.genre, "roadmap_whisperer");
+  assert.equal(r.share_pct, 100);
 });
 
 test("F8: company display names are proper", () => {
   const coffee = [meet("a@mckinsey.com"), meet("b@mckinsey.com"), meet("c@goldmansachs.com"), meet("d@bcg.com")];
-  assert.deepEqual(careerGenre(coffee, null, coffee).topCompanies, ["McKinsey", "BCG", "Goldman Sachs"]);
+  assert.deepEqual(topCompanies(coffee), ["McKinsey", "BCG", "Goldman Sachs"]);
 });
 
 import { classifyDomain } from "../../public/js/stats/domains.js";
@@ -79,9 +81,9 @@ test("domains: known list first, then TLD/name patterns, else other", () => {
   assert.deepEqual(classifyDomain("bakery.com"), { bucket: "other", via: "unknown" });
 });
 
-test("career genre uses pattern-classified domains", () => {
+test("startup TLDs (pattern-classified tech) count toward the Garage Genius", () => {
   const events = ["a.ai", "b.io", "c.dev", "x1.com", "x2.com", "x3.com", "x4.com", "x5.com"].map((d) => meet(`p@${d}`));
-  const r = careerGenre(events, null, []);
-  assert.equal(r.genre, "tech");
-  assert.equal(r.share, 0.38);
+  const r = archetype({ events, sample: [] });
+  assert.equal(r.genre, "garage_genius");
+  assert.equal(r.share_pct, 100);
 });

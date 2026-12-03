@@ -2,8 +2,9 @@
 import { countable, classEvents, classDiagnosis, coffeeChats, busiestWeek, localDateOf, weekKey, isPartiful } from "./stats/calendar.js";
 import { classmateScores, externalDomains } from "./stats/people.js";
 import { classifyDomain } from "./stats/domains.js";
-import { jargonCounts } from "./stats/jargon.js";
-import { jargonTexts } from "./stats/index.js";
+import { jargonCounts, jargonCountsRaw, PHRASES } from "./stats/jargon.js";
+import { jargonTexts, calendarTitleTexts } from "./stats/index.js";
+import { archetype } from "./stats/archetype.js";
 
 const HOUR = 3_600_000;
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -46,6 +47,32 @@ export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
     busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, dropped };
 }
 
+// Search path (what users get) next to the full read (the reference), per card input. A mismatch is a calibration
+// finding: fix the search path test-first, never by loosening this comparison.
+export function methodComparison({ events, gmail, sent, selfEmail, fullDiag = null }) {
+  const same = (a, b) => a === b;
+  // List against list: the full read's fetched count is short by whatever it failed to fetch, which is the
+  // full read's error, not the search path's.
+  const fullListed = fullDiag?.listed ?? sent.length;
+  const totals = [{ check: "sent emails", search: gmail.sentTotal, full: fullListed, same: same(gmail.sentTotal, fullListed) }];
+  if (fullDiag) totals.push({ check: "full read: fetched / failed", search: "", full: `${fullDiag.read} / ${fullDiag.failed}`, same: true });
+  const titles = jargonCountsRaw(calendarTitleTexts(events));
+  const full = jargonCountsRaw(jargonTexts(events, sent));
+  const jargon = PHRASES.map(({ phrase }) => {
+    const s = gmail.phraseThreads ? (gmail.phraseThreads[phrase] || 0) + (titles.get(phrase) || 0) : null;
+    const f = full.get(phrase) || 0;
+    return { phrase, search: s, full: f, same: same(s, f) };
+  });
+  const recipients = (m) => [...(m.to || []), ...(m.cc || [])];
+  const classmates = Object.entries(gmail.candidateEmails || {}).map(([email, n]) => {
+    const all = sent.filter((m) => recipients(m).includes(email));
+    const f = all.filter((m) => recipients(m).length <= 20).length; // the full read's rule
+    return { email, search: n, full: f, fullNoCap: all.length, same: same(n, f) }; // search has no recipient-count filter
+  });
+  const tryPersona = (sample) => { try { return archetype({ events, sample }); } catch (err) { return { error: err.message }; } };
+  return { totals, jargon, classmates, persona: { search: tryPersona(gmail.sample), full: tryPersona(sent) } };
+}
+
 function el(tag, text) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
@@ -79,6 +106,17 @@ export function renderDebug(root, report, onContinue) {
     const fmtCounts = (o) => Object.entries(o || {}).map(([k, n]) => `${k}×${n}`).join(", ") || "none";
     wrap.append(el("h2", "Gmail read"), table(["listed", "read", "failed", "retries", "error statuses", "Google reasons"],
       [[g.listed, g.read, g.failed, g.retries, fmtCounts(g.statuses), fmtCounts(g.reasons)]]));
+  }
+  if (report.comparison) {
+    const c = report.comparison;
+    const mark = (r) => (r.same ? "✓" : "✗ differs");
+    const p = (x) => (x.error ? `dropped (${x.error})` : `${x.genre} ${x.share_pct}%${x.runner_up ? `, then ${x.runner_up}` : ""}`);
+    wrap.append(el("h2", "Search path vs full read (calibration)"),
+      table(["check", "search", "full read", ""], [...c.totals.map((r) => [r.check, r.search, r.full, mark(r)]),
+        ["career persona", p(c.persona.search), p(c.persona.full), c.persona.search.genre === c.persona.full.genre ? "✓" : "✗ differs"]]),
+      table(["phrase", "search", "full read", ""], c.jargon.map((r) => [r.phrase, r.search ?? "failed", r.full, mark(r)])),
+      table(["classmate", "emails (search)", "emails (full read)", "full read, incl. 20+ recipients", ""],
+        c.classmates.map((r) => [r.email, r.search, r.full, r.fullNoCap, mark(r)])));
   }
   wrap.append(el("h2", "Dropped cards"), table(["card", "reason"], report.dropped.map((d) => [d.card, d.reason])));
   wrap.append(el("h2", "Class check: every repeated title"),

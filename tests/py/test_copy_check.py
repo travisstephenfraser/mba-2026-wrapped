@@ -9,7 +9,7 @@ FULL = {
     "latest_night": {"end_local": "01:30", "date": "2026-03-04"},
     "b2b_streak": 6,
     "top_classmate": {"shared_meetings": 14, "emails": 22},
-    "career_genre": {"genre": "consulting", "share_pct": 42},
+    "career_genre": {"genre": "deck_doctor", "share_pct": 42, "runner_up": "roadmap_whisperer"},
     "totals": {"events": 1104, "meeting_hours": 890.0, "sent_emails": 1204},
     "cohort": "Gold",
     "titles": ["MBA 205 Leading People", "Coffee chat"],

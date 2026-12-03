@@ -41,6 +41,11 @@
         }
       ],
       "scanned": 1650
+    },
+    "career_genre": {
+      "genre": "deck_doctor",
+      "share_pct": 58,
+      "runner_up": "roadmap_whisperer"
     }
   },
   "private": {

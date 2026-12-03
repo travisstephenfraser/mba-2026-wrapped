@@ -1,6 +1,8 @@
 """Validates Claude's card copy against the stats it was given. Any invented number is a defect."""
 import re
 
+from api._personas import PERSONAS
+
 CARD_IDS = ["cover", "class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
             "top_classmate", "jargon", "career_genre", "partiful", "cohort", "dlp", "share"]
 STAT_CARDS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
@@ -43,46 +45,90 @@ def name_candidates(titles) -> set[str]:
     return out
 
 
-def validate_copy(copy: dict, stats: dict) -> list[str]:
-    problems = []
+# What the browser draws above each card's copy (public/js/cards.js#statFor). A headline that says the same thing again
+# reads as a stutter ("Kunal / Kunal"), so it counts as a problem and Claude retries.
+LABELS = {"class_hours": "hours in class", "coffee_chats": "meetings & coffee chats", "b2b_streak": "meetings back to back",
+          "partiful": "Partiful events on your calendar", "cohort": "cohort energy", "dlp": "your Defining Leadership Principle"}
+
+
+def _norm(t) -> str:
+    return re.sub(r"^the ", "", re.sub(r"[^\w{}]+", " ", str(t).lower()).strip())
+
+
+def _shown_value(cid: str, card: dict, stats: dict):
+    if cid == "top_classmate":
+        return "{top_classmate}"
+    if cid == "jargon":
+        top = (stats.get("jargon") or {}).get("top") or [{}]
+        return top[0].get("phrase") if isinstance(top[0], dict) else None
+    if cid == "career_genre":
+        return PERSONAS.get((stats.get("career_genre") or {}).get("genre"))
+    if cid == "dlp":
+        return card.get("principle")
+    if cid == "cohort":
+        return card.get("match")
+    return None
+
+
+def card_problems(copy: dict, stats: dict) -> dict[str, list[str]]:
+    """Problems keyed by card id, so a failing card can fall back alone."""
+    out: dict[str, list[str]] = {}
+    add = lambda cid, msg: out.setdefault(cid, []).append(msg)
     names = name_candidates(stats.get("titles"))
     for cid in REQUIRED_CARDS:
         if cid not in copy:
-            problems.append(f"missing card {cid}")
+            add(cid, f"missing card {cid}")
     for cid, c in copy.items():
         if cid not in CARD_IDS:
-            problems.append(f"unknown card {cid}")
+            add(cid, f"unknown card {cid}")
             continue
         if cid in STAT_CARDS and cid not in stats:
-            problems.append(f"card {cid} has no stat behind it")
+            add(cid, f"card {cid} has no stat behind it")
         if not isinstance(c, dict):
-            problems.append(f"card {cid} is not an object")
+            add(cid, f"card {cid} is not an object")
             continue
         for f in FIELDS:
             if not isinstance(c.get(f), str):
-                problems.append(f"card {cid} missing field {f}")
+                add(cid, f"card {cid} missing field {f}")
         for f, v in c.items():
             if not isinstance(v, str):
                 continue
             bare = PH_RE.sub(" ", v).replace("2026", " ")  # placeholders and the year aren't stats
             if DIGIT_RE.search(bare) or "%" in bare or "#" in bare:
-                problems.append(f"card {cid}.{f}: contains a digit; numbers are shown separately, write around them")
+                add(cid, f"card {cid}.{f}: contains a digit; numbers are shown separately, write around them")
             m = NUMBER_WORDS.search(bare)
             if m:
-                problems.append(f"card {cid}.{f}: number word '{m.group(0)}'; numbers are shown separately")
+                add(cid, f"card {cid}.{f}: number word '{m.group(0)}'; numbers are shown separately")
             for w in re.findall(r"\b[A-Z][a-z]+\b", bare):
                 if w in names:
-                    problems.append(f"card {cid}.{f}: '{w}' looks like a person's name from a calendar title")
+                    add(cid, f"card {cid}.{f}: '{w}' looks like a person's name from a calendar title")
             for ph in PH_RE.findall(v):
                 if ph not in PLACEHOLDERS:
-                    problems.append(f"card {cid}.{f}: unknown placeholder {{{ph}}}")
+                    add(cid, f"card {cid}.{f}: unknown placeholder {{{ph}}}")
             if EMAIL_RE.search(v):
-                problems.append(f"card {cid}.{f}: contains an email address")
+                add(cid, f"card {cid}.{f}: contains an email address")
+        h = _norm(c.get("headline", ""))
+        shown = [x for x in (_shown_value(cid, c, stats), LABELS.get(cid)) if x]
+        if h and any(h == _norm(x) for x in shown):
+            add(cid, f"card {cid}.headline repeats what the card already shows above it; write a line about it instead")
     card = lambda k: copy.get(k) if isinstance(copy.get(k), dict) else {}
     if "dlp" in copy and card("dlp").get("principle") not in DLPS:
-        problems.append("dlp principle not one of the four DLPs")
+        add("dlp", "dlp principle not one of the four DLPs")
     if "cohort" in copy and card("cohort").get("match") not in COHORT_MATCHES:
-        problems.append("cohort match not one of Axe/Blue/Gold/Oski")
+        add("cohort", "cohort match not one of Axe/Blue/Gold/Oski")
     if "share" in copy and not isinstance(card("share").get("promotion"), str):
-        problems.append("share card missing promotion")
-    return problems
+        add("share", "share card missing promotion")
+    return out
+
+
+def validate_copy(copy: dict, stats: dict) -> list[str]:
+    return [p for ps in card_problems(copy, stats).values() for p in ps]
+
+
+def problem_kind(p: str) -> str:
+    """Content-free category for logs."""
+    for key, kind in (("digit", "digit"), ("number word", "number_word"), ("person's name", "name"), ("placeholder", "placeholder"),
+                      ("email", "email"), ("repeats", "repeat")):
+        if key in p:
+            return kind
+    return "structure"
