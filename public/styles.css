@@ -13,6 +13,7 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
   font-size: 11px; color: var(--mid); background: #0b1622; }
 
 .deck { position: relative; width: min(96vw, 1200px); aspect-ratio: 16 / 10; max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px); /* iOS: 100vh ignores the toolbars, so the deck ran off the visible screen */
   perspective: 2200px; }
 .card { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; }
 .field-blue { background: var(--blue); color: var(--gold); }
@@ -61,13 +62,9 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
   @keyframes fade-out { to { opacity: 0; } }
   @keyframes fade-in { from { opacity: 0; } }
 }
-@media (max-width: 900px) {
-  .deck { aspect-ratio: 9 / 16; width: min(96vw, 520px); }
-  .sheet { left: 4%; right: 4%; width: auto; top: 30%; }
-}
 
 /* onboarding */
-.onboard { width: min(92vw, 640px); max-height: calc(100vh - 60px); overflow: auto; background: var(--paper); color: var(--ink);
+.onboard { width: min(92vw, 640px); max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); overflow: auto; background: var(--paper); color: var(--ink);
   border-radius: 10px; padding: 32px 40px; display: flex; flex-direction: column; gap: 14px; border-top: 8px solid var(--gold); }
 .ob-h { font: 800 15px var(--head); color: var(--blue); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; }
 .ob-block .body { max-width: none; font-size: 14px; }
@@ -99,3 +96,43 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
 .stat-value { font: 900 clamp(48px, 7vw, 96px)/0.95 var(--display); color: var(--blue); letter-spacing: -.01em; }
 .stat-label { font: 700 15px var(--display); color: var(--ink); text-transform: uppercase; letter-spacing: .06em; }
 .ob-note { font-size: 13px; color: var(--mid); min-height: 1em; }
+
+/* Phones: the deck fills the screen, the field word is a band across the top, and the sheet is one
+   column (top bar, content, buttons) in normal flow, so text can never slide under the controls. */
+@media (max-width: 900px) {
+  #app { padding: 8px; }
+  #app > .deck { align-self: stretch; } /* only the deck fills the screen; onboarding and loading stay centered */
+  .deck { width: 100%; max-width: 520px; height: 100%; aspect-ratio: auto; max-height: none; justify-self: center; }
+  .card { border-radius: 14px; }
+  .field { inset: -1% -12% auto; height: 34%; justify-content: flex-start; font-size: clamp(56px, 19vw, 110px); }
+  .field-row:nth-child(n+3) { display: none; }
+  .sheet { left: 3.5%; right: 3.5%; top: 17%; bottom: 2%; width: auto; padding: 18px 20px 30px;
+    justify-content: flex-start; gap: 12px; overflow-y: auto; overscroll-behavior: contain;
+    box-shadow: 0 -10px 30px rgba(0,0,0,.25);
+    clip-path: polygon(0 0,100% 0,100% 98%,90% 99.2%,76% 98.2%,62% 99.5%,48% 98.3%,34% 99.6%,20% 98.4%,8% 99.4%,0 98.4%); }
+  .topbar, .controls { position: static; }
+  .topbar { margin-bottom: 4px; }
+  .label { font-size: 15px; }
+  .sheet > .topbar + * { margin-top: auto; }     /* content sits centered between top bar and buttons… */
+  .controls { margin-top: auto; padding-top: 8px; } /* …and pushes down only when there's room */
+  .kicker { font-size: 13px; }
+  .stat-value { font-size: clamp(44px, 15vw, 76px); }
+  .stat-label { font-size: 14px; }
+  .headline { font-size: clamp(24px, 7.4vw, 34px); line-height: 1.05; }
+  .body { font-size: 16px; line-height: 1.45; max-width: none; }
+  .promo { font-size: clamp(20px, 6.4vw, 28px); }
+  .btn { height: 44px; min-width: 52px; font-size: 16px; } /* thumb-sized */
+  .ob-row { font-size: 14px; }
+  .progress-stay { margin-top: 4px; }
+  .disclaimer { font-size: 10px; letter-spacing: -.01em; } /* the full disclaimer must fit on a 375px screen */
+}
+/* Short phones (iPhone SE/mini with Safari's toolbars): a thinner band and tighter type so cards fit unscrolled. */
+@media (max-width: 900px) and (max-height: 640px) {
+  .field { height: 24%; font-size: clamp(48px, 15vw, 80px); }
+  .field-row:nth-child(n+2) { display: none; }
+  .sheet { top: 11%; gap: 8px; padding: 14px 18px 26px; }
+  .stat-value { font-size: clamp(40px, 12.5vw, 60px); }
+  .headline { font-size: clamp(22px, 6.6vw, 28px); }
+  .body { font-size: 15px; line-height: 1.4; }
+  .btn { height: 40px; }
+}

@@ -6,6 +6,7 @@ import { buildStats } from "./js/stats/index.js";
 import { shareTiles, downloadShare } from "./js/share.js";
 import { calibrationReport, renderDebug } from "./js/debug.js";
 import { createProgress } from "./js/progress.js";
+import { keepAwake } from "./js/awake.js";
 
 const root = document.getElementById("app");
 
@@ -73,12 +74,14 @@ function onboarding() {
 async function run(cohort, signer) {
   let token = null;
   let progress = null;
+  let letSleep = null;
   const authPromise = signer.request(); // synchronous inside the click, so Safari allows the popup
   try {
     const auth = await authPromise;
     token = auth.token;
     if (!auth.granted.calendar) throw new Error("Calendar access is needed for a wrap. Try again and leave Calendar ticked.");
     progress = createProgress(root);
+    letSleep = keepAwake(); // a locked phone freezes the page and the scan with it
     progress.phase("Reading your calendar…", { indeterminate: true });
     const profile = await fetchProfile(token);
     const { events, tz } = await fetchCalendarEvents(token, {
@@ -113,6 +116,7 @@ async function run(cohort, signer) {
     status(`Something went wrong: ${e.message}`);
   } finally {
     progress?.stop();
+    letSleep?.();
     if (token) revoke(token).catch(() => {});
   }
 }

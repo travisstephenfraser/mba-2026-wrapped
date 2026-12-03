@@ -160,5 +160,15 @@ export function render(root, cards, priv, pub = {}, copy = {}) {
     if (e.key === "ArrowRight") go(1);
     if (e.key === "ArrowLeft") go(-1);
   };
+  // Swipe to turn pages, as in every story deck. A mostly-vertical drag is a scroll and is left alone.
+  let touch = null;
+  deck.addEventListener("touchstart", (e) => { touch = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  deck.addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0];
+    if (!touch || !t) return;
+    const dx = t.clientX - touch.clientX, dy = t.clientY - touch.clientY;
+    touch = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
   draw();
 }

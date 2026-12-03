@@ -21,8 +21,22 @@ export function isGmailIncomplete(diag) {
 }
 
 async function getJSON(url, token, { fetchImpl, sleep, diag, random = Math.random }) {
+  const backoff = (attempt) => sleep(Math.round(1000 * 2 ** attempt * (0.75 + 0.5 * random()))); // jitter: no lockstep
   for (let attempt = 0; ; attempt++) {
-    const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+    let r;
+    try {
+      r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+    } catch (err) {
+      // No response at all: phones kill in-flight requests when the screen locks, and the network takes a
+      // moment to return on wake. Retried on the same budget so a nap costs time, never data.
+      if (attempt >= MAX_RETRIES) throw err;
+      if (diag) {
+        diag.retries += 1;
+        diag.reasons.network = (diag.reasons.network || 0) + 1;
+      }
+      await backoff(attempt);
+      continue;
+    }
     if (r.ok) return r.json();
     let reason = "";
     let message = "";
@@ -44,7 +58,7 @@ async function getJSON(url, token, { fetchImpl, sleep, diag, random = Math.rando
       throw err;
     }
     if (diag) diag.retries += 1;
-    await sleep(Math.round(1000 * 2 ** attempt * (0.75 + 0.5 * random()))); // jitter: workers don't retry in lockstep
+    await backoff(attempt);
   }
 }
 
