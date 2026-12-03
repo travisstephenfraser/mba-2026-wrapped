@@ -66,13 +66,12 @@ test("all-day and multi-day events are excluded from busiestWeek", () => {
   assert.deepEqual(busiestWeek([normal, trek, multi], LA), { hours: 2, weekOf: "2026-04-06" });
 });
 
-test("coffeeChats counts short 1:1s and coffee-titled events only", () => {
+test("coffeeChats (meetings) counts 1:1s of any length and coffee-titled events", () => {
   const oneOnOne = ev({ start: "2026-03-02T10:00:00-08:00", end: "2026-03-02T10:30:00-08:00", attendees: [who("a@mckinsey.com")] });
   const titled = ev({ start: "2026-03-03T10:00:00-08:00", end: "2026-03-03T10:30:00-08:00", summary: "Coffee w/ Sam", attendees: [who("b@x.com"), who("c@y.com")] });
   const long = ev({ start: "2026-03-04T10:00:00-08:00", end: "2026-03-04T11:00:00-08:00", attendees: [who("d@bain.com")] });
   const r = coffeeChats([oneOnOne, titled, long], LA);
-  assert.equal(r.count, 2);
-  assert.deepEqual(r.events.map((e) => e.id), [oneOnOne.id, titled.id]);
+  assert.equal(r.count, 3);
 });
 
 test("latestNight ranks 01:30 after 23:00", () => {

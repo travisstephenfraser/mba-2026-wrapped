@@ -27,7 +27,7 @@ const COPY = { cohort: { match: "Axe" }, dlp: { principle: "Students Always" } }
 
 test("statFor renders each card's number from the stats, never from copy", () => {
   assert.deepEqual(statFor("class_hours", PUB, {}, COPY), { value: "312.5", label: "hours in class" });
-  assert.deepEqual(statFor("coffee_chats", PUB, {}, COPY), { value: "47", label: "coffee chats & meetings" });
+  assert.deepEqual(statFor("coffee_chats", PUB, {}, COPY), { value: "47", label: "meetings & coffee chats" });
   assert.deepEqual(statFor("busiest_week", PUB, {}, COPY), { value: "61.5", label: "hours, week of Oct 12" });
   assert.deepEqual(statFor("latest_night", PUB, {}, COPY), { value: "1:30 AM", label: "on Mar 4" });
   assert.deepEqual(statFor("b2b_streak", PUB, {}, COPY), { value: "6", label: "meetings back to back" });

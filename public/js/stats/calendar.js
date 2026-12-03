@@ -11,8 +11,11 @@ const CAMPUS = /Chou|Cheit|Spieker|Haas|Koret|Jacobs Hall|Wheeler|Dwinelle|Soda|
 const SUBJECT = /lecture|discussion|section|seminar|\blab\b|\bclass\b|course|recitation|fundamentals|intro(duction)? to|principles|managing|leading|leadership|strategy|finance|accounting|marketing|negotiat|economics|analytics|operations|entrepreneur|innovation|venture|pricing|ethics|management|policy|statistics|microecon|macroecon|\bdata\b|decisions?|problem (solving|finding)|organizational|behavior|communication|valuation|investing|supply chain|product|sector|corporate|responsibility|impact/i;
 const NOT_CLASS = /office hours?|\bOH\b|1:1|one[- ]on[- ]one|\bsync\b|stand-?up|meeting|\bclub\b|\bteam\b|\bboard\b|committee|fellows|study group|workstream|\bproject\b|\bweekly\b|\bgym\b|workout|lunch|dinner|breakfast|happy hour|coffee|\bcall\b|\binterview\b|\bprep\b|\bhold\b|\bblock\b|commute|focus time|\bGBM\b|\bsocial\b(?!\s+(sector|impact|responsibility|enterprise|innovation|entrepreneurship|media))|party|info session|visit(ation)?\b|\btour\b|\bpanel\b|reception|webinar|admissions|open house/i;
 const MIN_CLASS_WEEKS = 4;
-const COFFEE_TITLE = /\b(coffee|chat|catch[- ]?up)\b/i;
-const NOT_COFFEE = /fireside|group chat|webinar|panel|info session/i;
+// "Meetings & coffee chats": real meetings with other people, not just 1:1 coffees (Travis's November calendar
+// showed group syncs, organizer-only invites, booking-tool copies and HSA bookings were all being missed).
+const MEETING_TITLE = /\b(meeting|sync|check[- ]?in|1:1|one[- ]on[- ]one|chat|call|conversation|interview|coaching|onboarding|catch[- ]?up|coffee|intro|office hours|mentor|advising|stand-?up|debrief|kickoff)\b|<>|\bw\/|\bwith\b|['’]s?\s+schedule\s*\(/i;
+const NOT_MEETING = /fireside|webinar|\bpanel\b|info session|keynote|speaker|lecture|tailgate|party|happy hour|reception|\bgame\b|concert|flight|\bgym\b|workout|focus|commute|\bhold\b|\bblock\b|\bstudy\b|out of office|\booo\b|group chat|town hall|leading at the edge/i;
+const MAX_MEETING_PEOPLE = 25; // more than this is an event, not a meeting
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const dur = (e) => new Date(e.end) - new Date(e.start);
@@ -143,14 +146,16 @@ export function meetingHours(events, tz) {
   return r1(unionMs(countable(events)) / HOUR);
 }
 
+// Attended, 10 min-4 h, not class/Partiful/an event/a personal block, and involving other people: listed
+// attendees (<= 25), someone else organized it, or the title says it's a meeting.
 export function coffeeChats(events, tz) {
-  // One-off 15-45 min 1:1s or coffee-titled events; recurring 1:1s (advisors, coaches) aren't coffee chats.
+  const classSlots = new Set(classEvents(events, tz).map((e) => `${e.start}|${e.end}`));
   const hits = countable(events).filter((e) => {
-    const m = dur(e) / MIN;
-    if (m < 15 || m > 45 || e.recurring) return false;
-    if (NOT_COFFEE.test(e.summary || "")) return false;
+    const t = e.summary || "";
+    if (classSlots.has(`${e.start}|${e.end}`) || isPartiful(e) || NOT_MEETING.test(t)) return false;
     const others = (e.attendees || []).filter((a) => !a.self && !a.resource);
-    return others.length === 1 || COFFEE_TITLE.test(e.summary || "");
+    if (others.length > MAX_MEETING_PEOPLE) return false;
+    return others.length >= 1 || e.organizerSelf === false || MEETING_TITLE.test(t);
   });
   return { count: hits.length, events: hits };
 }

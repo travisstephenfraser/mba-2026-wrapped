@@ -18,7 +18,7 @@ export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
       .replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").replace(/[\s,]+$/, "").trim();
     if (promo) add(promo, "YOUR UNOFFICIAL PROMOTION");
   }
-  if (pub.coffee_chats) add(fmt(pub.coffee_chats), "COFFEE CHATS & MEETINGS");
+  if (pub.coffee_chats) add(fmt(pub.coffee_chats), "MEETINGS & COFFEE CHATS");
   if (pub.partiful?.events) add(fmt(pub.partiful.events), "PARTIFUL EVENTS");
   if (pub.jargon?.top?.[0]) add(`\u201c${pub.jargon.top[0].phrase}\u201d`, `YOUR SIGNATURE PHRASE \u00b7 ${fmt(pub.jargon.top[0].count)}x`);
   if (pub.class_hours) add(fmt(pub.class_hours), "HOURS IN CLASS");

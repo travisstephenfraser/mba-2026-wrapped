@@ -38,8 +38,8 @@ test("tiles use brand colors that stand out from the blue background", () => {
   for (const t of shareTiles(pub, priv, copy, {})) assert.ok(["#FDB515", "#F2F2F2"].includes(t.bg), t.bg);
 });
 
-test("the coffee tile is labeled coffee chats & meetings", () => {
-  assert.ok(shareTiles(pub, priv, copy, {}).some((t) => t.label === "COFFEE CHATS & MEETINGS"));
+test("the meetings tile is labeled meetings & coffee chats", () => {
+  assert.ok(shareTiles(pub, priv, copy, {}).some((t) => t.label === "MEETINGS & COFFEE CHATS"));
 });
 
 test("CR-R1: the promotion tile fills {first_name} but never other placeholders", () => {

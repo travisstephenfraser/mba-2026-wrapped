@@ -30,8 +30,8 @@ def fallback_copy(s: dict) -> dict:
         c["class_hours"] = _card("Class, actually attended", "Hours in class",
                                  "Chou Hall knows your face.", "STUDENTS ALWAYS")
     if "coffee_chats" in s:
-        c["coffee_chats"] = _card("A perfectly normal amount of coffee", "Coffee chats & meetings",
-                                  "Your barista has your recruiting calendar.", "NETWORKING ATHLETE")
+        c["coffee_chats"] = _card("A perfectly normal amount of coffee", "Meetings & coffee chats",
+                                  "Your calendar has a calendar.", "NETWORKING ATHLETE")
     if "busiest_week" in s:
         c["busiest_week"] = _card("The week that tried you", "Your busiest week",
                                   "Oski would have taken a nap.", "SURVIVED IT")

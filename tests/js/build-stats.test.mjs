@@ -26,7 +26,7 @@ test("public stats carry no emails, company domains, or classmate name outside t
   assert.equal(/Ana/i.test(JSON.stringify(rest)), false);
   assert.ok(titles.includes("Coffee w/"));
   assert.equal(r.private.top_classmate, "Ana");
-  assert.equal(r.private.company_1, "McKinsey");
+  assert.deepEqual([r.private.company_1, r.private.company_2].sort(), ["Bain", "McKinsey"]);
 });
 
 test("titles are deduped and capped at 300", () => {
@@ -59,7 +59,7 @@ test("sent=null drops top_classmate but keeps career_genre", () => {
 test("public stats use snake_case shapes the copy API expects", () => {
   const r = buildStats({ ...base, events: fixture(), sent });
   assert.equal(r.public.class_hours, 6.0);
-  assert.equal(r.public.coffee_chats, 2);
+  assert.equal(r.public.coffee_chats, 3);
   assert.deepEqual(Object.keys(r.public.busiest_week).sort(), ["hours", "week_of"]);
   assert.deepEqual(Object.keys(r.public.latest_night).sort(), ["date", "end_local"]);
   assert.equal(typeof r.public.career_genre.share_pct, "number");

@@ -29,7 +29,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function statFor(id, pub, priv, copy) {
   switch (id) {
     case "class_hours": return { value: num(pub.class_hours), label: "hours in class" };
-    case "coffee_chats": return { value: num(pub.coffee_chats), label: "coffee chats & meetings" };
+    case "coffee_chats": return { value: num(pub.coffee_chats), label: "meetings & coffee chats" };
     case "busiest_week": return { value: num(pub.busiest_week.hours), label: `hours, week of ${shortDate(pub.busiest_week.week_of)}` };
     case "latest_night": return { value: clock(pub.latest_night.end_local), label: `on ${shortDate(pub.latest_night.date)}` };
     case "b2b_streak": return { value: num(pub.b2b_streak), label: "meetings back to back" };
@@ -46,7 +46,7 @@ export function statFor(id, pub, priv, copy) {
 
 const LOCAL = {
   class_hours: ["Class, actually attended", "Hours in class", "Chou Hall knows your face.", "STUDENTS ALWAYS"],
-  coffee_chats: ["A perfectly normal amount of coffee", "Coffee chats & meetings", "Your barista has your recruiting calendar.", "NETWORKING ATHLETE"],
+  coffee_chats: ["A perfectly normal amount of coffee", "Meetings & coffee chats", "Your calendar has a calendar.", "NETWORKING ATHLETE"],
   busiest_week: ["The week that tried you", "Your busiest week", "Oski would have taken a nap.", "SURVIVED IT"],
   latest_night: ["Still on the calendar at", "Your latest night", "Golden Bears are nocturnal, apparently.", "NIGHT OWL"],
   b2b_streak: ["Back-to-back-to-back", "Meetings in a row", "No bathroom breaks were scheduled.", "IRON BLADDER"],

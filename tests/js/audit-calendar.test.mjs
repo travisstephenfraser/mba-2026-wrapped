@@ -66,11 +66,11 @@ test("F10: latest night uses the event's own time zone and ignores flights and s
   assert.equal(latestNight([home, due], LA).endLocal, "22:30");
 });
 
-test("F11: coffee chats ignore fireside/group chats, ChatGPT, and recurring 1:1s", () => {
+test("F11: meetings ignore fireside/group chats and ChatGPT; weekly 1:1s count each week", () => {
   const one = (t, extra = {}) => ev({ start: "2026-03-04T10:00:00-08:00", end: "2026-03-04T10:30:00-08:00", summary: t, ...extra });
-  const decoys = [one("Fireside Chat w/ CEO"), one("ChatGPT workshop"), one("Group chat planning"),
-    ...weekly("Coach 1:1", { weeks: 6, mins: 30, attendees: [who("coach@berkeley.edu")] })];
+  const decoys = [one("Fireside Chat w/ CEO"), one("ChatGPT workshop"), one("Group chat planning")];
   assert.equal(coffeeChats(decoys, LA).count, 0);
+  assert.equal(coffeeChats(weekly("Coach 1:1", { weeks: 6, mins: 30, attendees: [who("coach@berkeley.edu")] }), LA).count, 6);
   assert.equal(coffeeChats([one("Coffee chat"), one("Quick chat with Sam")], LA).count, 2);
 });
 
