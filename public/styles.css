@@ -59,3 +59,12 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
   .deck { aspect-ratio: 9 / 16; width: min(96vw, 520px); }
   .sheet { left: 4%; right: 4%; width: auto; top: 30%; }
 }
+
+/* onboarding */
+.onboard { width: min(92vw, 640px); max-height: calc(100vh - 60px); overflow: auto; background: var(--paper); color: var(--ink);
+  border-radius: 10px; padding: 32px 40px; display: flex; flex-direction: column; gap: 14px; border-top: 8px solid var(--gold); }
+.ob-h { font: 800 15px var(--head); color: var(--blue); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+.ob-block .body { max-width: none; font-size: 14px; }
+.ob-row { font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.ob-select { font: 14px var(--body); padding: 4px 8px; }
+.onboard .btn { align-self: flex-start; height: 42px; padding: 0 20px; }

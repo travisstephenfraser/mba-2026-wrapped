@@ -1,0 +1,116 @@
+// Google Calendar + Gmail fetchers. Run in the browser with the user's token; nothing here talks to our server.
+const CAL = "https://www.googleapis.com/calendar/v3";
+const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
+const YEAR_START = "2026-01-01";
+const SKIP_CAL = /#holiday|#contacts|#weeknum/;
+const SKIP_TYPES = new Set(["workingLocation", "outOfOffice", "focusTime"]);
+const EMAIL_G = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const MAX_IN_FLIGHT = 10;
+const MAX_RETRIES = 5;
+
+const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function getJSON(url, token, { fetchImpl, sleep }) {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (r.ok) return r.json();
+    const retryable = r.status === 429 || r.status >= 500;
+    if (!retryable || attempt >= MAX_RETRIES) {
+      const err = new Error(`google ${r.status}`);
+      err.status = r.status;
+      throw err;
+    }
+    await sleep(1000 * 2 ** attempt);
+  }
+}
+
+function localDate(iso, tz) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+}
+
+export function mapEvent(item) {
+  const attendees = (item.attendees || []).map((a) => ({
+    email: String(a.email || "").toLowerCase(), self: !!a.self, resource: !!a.resource, responseStatus: a.responseStatus || null,
+  }));
+  const me = attendees.find((a) => a.self);
+  return {
+    id: item.id,
+    iCalUID: item.iCalUID || item.id,
+    start: item.start?.dateTime || item.start?.date,
+    end: item.end?.dateTime || item.end?.date,
+    allDay: !item.start?.dateTime,
+    summary: item.summary || "",
+    location: item.location || "",
+    description: item.description || "",
+    recurring: !!item.recurringEventId,
+    attendees,
+    selfResponse: me ? me.responseStatus : (item.organizer?.self ? "accepted" : null),
+    organizerSelf: !!item.organizer?.self,
+  };
+}
+
+export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep } = {}) {
+  const opts = { fetchImpl, sleep };
+  const list = await getJSON(`${CAL}/users/me/calendarList?maxResults=250`, token, opts);
+  const cals = (list.items || []).filter((c) => c.selected === true && !SKIP_CAL.test(c.id));
+  const tz = (list.items || []).find((c) => c.primary)?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeMin = "2025-12-31T00:00:00Z"; // padded; filtered to local 2026 below
+  const timeMax = new Date().toISOString();
+  const seen = new Map();
+  for (const cal of cals) {
+    let pageToken = "";
+    do {
+      const q = new URLSearchParams({ singleEvents: "true", orderBy: "startTime", maxResults: "2500", timeMin, timeMax });
+      if (pageToken) q.set("pageToken", pageToken);
+      const page = await getJSON(`${CAL}/calendars/${encodeURIComponent(cal.id)}/events?${q}`, token, opts);
+      for (const item of page.items || []) {
+        if (item.status === "cancelled" || SKIP_TYPES.has(item.eventType)) continue;
+        const e = mapEvent(item);
+        if (!e.start || localDate(e.start, tz) < YEAR_START) continue;
+        if (!seen.has(e.iCalUID)) seen.set(e.iCalUID, e);
+      }
+      onProgress(seen.size);
+      pageToken = page.nextPageToken || "";
+    } while (pageToken);
+  }
+  return { events: [...seen.values()], tz };
+}
+
+const header = (headers, name) => headers.find((h) => h.name.toLowerCase() === name)?.value || "";
+const emails = (s) => (s.match(EMAIL_G) || []).map((x) => x.toLowerCase());
+
+export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep } = {}) {
+  const opts = { fetchImpl, sleep };
+  const ids = [];
+  let pageToken = "";
+  do {
+    const q = new URLSearchParams({ q: "in:sent after:2026/01/01", maxResults: "500" });
+    if (pageToken) q.set("pageToken", pageToken);
+    const page = await getJSON(`${GMAIL}/messages?${q}`, token, opts);
+    for (const m of page.messages || []) ids.push(m.id);
+    pageToken = page.nextPageToken || "";
+  } while (pageToken);
+
+  const out = [];
+  let next = 0;
+  let done = 0;
+  const meta = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date";
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
+      try {
+        const m = await getJSON(`${GMAIL}/messages/${id}?${meta}`, token, opts);
+        const h = m.payload?.headers || [];
+        const d = new Date(header(h, "date"));
+        out.push({ date: isNaN(d) ? null : d.toISOString(), to: emails(header(h, "to")), cc: emails(header(h, "cc")) });
+      } catch {
+        // one unreadable message shouldn't sink the wrap
+      }
+      done += 1;
+      onProgress(done);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, ids.length) }, worker));
+  return out;
+}

@@ -18,3 +18,8 @@ def test_copy_returns_cards_only_for_present_stats(monkeypatch):
     assert "coffee_chats" in body["copy"]
     assert "class_hours" not in body["copy"]
     assert body["source"] == "fallback"
+
+
+def test_health_serves_public_google_client_id(monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "abc.apps.googleusercontent.com")
+    assert app.test_client().get("/api/health").get_json()["client_id"] == "abc.apps.googleusercontent.com"

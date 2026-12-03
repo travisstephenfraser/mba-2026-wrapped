@@ -1,6 +1,16 @@
 import { cardModels, render } from "./js/cards.js";
+import { signIn, revoke, fetchProfile } from "./js/auth.js";
+import { fetchCalendarEvents, fetchSentHeaders } from "./js/google.js";
+import { buildStats } from "./js/stats/index.js";
 
 const root = document.getElementById("app");
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
 
 async function getCopy(publicStats) {
   const r = await fetch("/api/copy", {
@@ -10,19 +20,81 @@ async function getCopy(publicStats) {
   return (await r.json()).copy;
 }
 
+function status(text) {
+  root.replaceChildren(el("p", "loading", text));
+}
+
+const ONBOARD = [
+  ["What we read", "Your Google Calendar events and the To / Cc / Date of emails you sent in 2026. Read-only. Never email bodies, never received mail."],
+  ["Where it goes", "Stats are computed in your browser. Calendar event titles (email addresses removed) and totals go to Claude, Anthropic's AI, once, to write your cards. We store nothing, and your Google access is revoked when your wrap is done."],
+  ["Limits", "Unofficial student project, not endorsed by Haas. Heuristics can miscount. Partiful only shows up if the event made it onto your Google Calendar. Google will call this an internal Berkeley app."],
+];
+
+function onboarding() {
+  const card = el("section", "onboard");
+  card.append(el("span", "kicker", "Unofficially presenting"), el("h1", "headline", "MBA Wrapped 2026"));
+  for (const [h, p] of ONBOARD) {
+    const block = el("div", "ob-block");
+    block.append(el("h2", "ob-h", h), el("p", "body", p));
+    card.append(block);
+  }
+  const cohortLabel = el("label", "ob-row", "Your cohort ");
+  const cohort = el("select", "ob-select");
+  for (const [v, t] of [["", "Prefer not to say"], ["Axe", "Axe"], ["Blue", "Blue"], ["Gold", "Gold"], ["Oski", "Oski"], ["EWMBA", "EWMBA"]]) {
+    const o = el("option", "", t);
+    o.value = v;
+    cohort.append(o);
+  }
+  cohortLabel.append(cohort);
+  const consentLabel = el("label", "ob-row");
+  const consent = el("input");
+  consent.type = "checkbox";
+  consentLabel.append(consent, document.createTextNode(" I get what's read, where it goes, and the limits."));
+  const go = el("button", "btn share", "Sign in with Google");
+  go.disabled = true;
+  consent.onchange = () => { go.disabled = !consent.checked; };
+  go.onclick = () => run(cohort.value || null);
+  card.append(cohortLabel, consentLabel, go);
+  root.replaceChildren(card);
+}
+
+async function run(cohort) {
+  let token = null;
+  try {
+    const { client_id: clientId } = await (await fetch("/api/health")).json();
+    if (!clientId) throw new Error("Google client is not configured");
+    const auth = await signIn(clientId);
+    token = auth.token;
+    if (!auth.granted.calendar) throw new Error("Calendar access is needed for a wrap. Try again and leave Calendar ticked.");
+    status("Reading your calendar…");
+    const profile = await fetchProfile(token);
+    const { events, tz } = await fetchCalendarEvents(token, { onProgress: (n) => status(`Reading your calendar… ${n} events`) });
+    let sent = null;
+    if (auth.granted.gmail) {
+      status("Reading who you emailed…");
+      sent = await fetchSentHeaders(token, { onProgress: (n) => status(`Reading who you emailed… ${n}`) });
+    }
+    await revoke(token);
+    token = null;
+    status("Writing your wrap…");
+    const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort });
+    if (new URLSearchParams(location.search).has("debug")) console.table(stats.dropped);
+    const copy = await getCopy(stats.public);
+    render(root, cardModels(copy), stats.private);
+  } catch (e) {
+    status(`Something went wrong: ${e.message}`);
+  } finally {
+    if (token) revoke(token).catch(() => {});
+  }
+}
+
 async function main() {
-  const params = new URLSearchParams(location.search);
-  if (!params.has("fixture")) {
-    root.innerHTML = "";
-    const p = document.createElement("p");
-    p.className = "loading";
-    p.textContent = "Sign-in arrives in a later build. Add ?fixture=1 to preview.";
-    root.append(p);
+  if (new URLSearchParams(location.search).has("fixture")) {
+    const { public: pub, private: priv } = await (await fetch("/fixtures/stats.json")).json();
+    render(root, cardModels(await getCopy(pub)), priv);
     return;
   }
-  const { public: pub, private: priv } = await (await fetch("/fixtures/stats.json")).json();
-  const copy = await getCopy(pub);
-  render(root, cardModels(copy), priv);
+  onboarding();
 }
 
 main().catch((e) => { root.textContent = `Something broke: ${e.message}`; });

@@ -1,4 +1,4 @@
-"""Haas Wrapped API. One job: turn counts-only stats into card copy."""
+"""MBA Wrapped API. One job: turn counts-only stats into card copy."""
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -12,6 +12,7 @@ app = Flask(__name__, static_folder=str(PUBLIC), static_url_path="")
 def index():
     return send_from_directory(PUBLIC, "index.html")
 
+import os
 import time
 from collections import defaultdict, deque
 
@@ -48,7 +49,8 @@ def _rate_limited(ip: str) -> bool:
 
 @app.get("/api/health")
 def health():
-    return jsonify(ok=True)
+    # The OAuth client ID is public by design (it ships in every page); configured via env, not code.
+    return jsonify(ok=True, client_id=os.environ.get("GOOGLE_CLIENT_ID"))
 
 
 @app.post("/api/copy")

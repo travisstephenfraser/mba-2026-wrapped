@@ -1,0 +1,96 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fetchCalendarEvents, fetchSentHeaders, mapEvent } from "../../public/js/google.js";
+
+const res = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+const noSleep = async () => {};
+
+function calendarFake() {
+  const requested = [];
+  const item = (id, extra = {}) => ({
+    id, iCalUID: `shared-${id}`, status: "confirmed", summary: "MBA 205",
+    start: { dateTime: "2026-02-02T09:00:00-08:00" }, end: { dateTime: "2026-02-02T10:30:00-08:00" }, ...extra,
+  });
+  const fetchImpl = async (url) => {
+    requested.push(url);
+    if (url.includes("/users/me/calendarList")) {
+      return res({ items: [
+        { id: "me@berkeley.edu", primary: true, selected: true, timeZone: "America/Los_Angeles" },
+        { id: "bcourses-feed", selected: true },
+        { id: "en.usa#holiday@group.v.calendar.google.com", selected: true },
+        { id: "hidden-cal", selected: false },
+      ] });
+    }
+    if (url.includes("bcourses-feed")) return res({ items: [item("a"), item("x", { status: "cancelled" })] });
+    return res({ items: [item("a"), item("b", { iCalUID: "solo", eventType: "workingLocation" }), item("old", { iCalUID: "old", start: { dateTime: "2025-12-31T20:00:00-08:00" }, end: { dateTime: "2025-12-31T21:00:00-08:00" } })] });
+  };
+  return { fetchImpl, requested };
+}
+
+test("fetchCalendarEvents dedupes by iCalUID and skips holiday and hidden calendars", async () => {
+  const { fetchImpl, requested } = calendarFake();
+  const { events, tz } = await fetchCalendarEvents("tok", { fetchImpl });
+  assert.equal(tz, "America/Los_Angeles");
+  assert.deepEqual(events.map((e) => e.iCalUID), ["shared-a"]);
+  assert.equal(requested.some((u) => u.includes("holiday")), false);
+  assert.equal(requested.some((u) => u.includes("hidden-cal")), false);
+});
+
+test("mapEvent carries description, organizerSelf, self response, and all-day flag", () => {
+  const e = mapEvent({
+    id: "1", iCalUID: "u1", summary: "Pregame", description: "https://partiful.com/e/x", location: "Derby",
+    start: { date: "2026-11-21" }, end: { date: "2026-11-22" }, recurringEventId: "r",
+    organizer: { self: true }, attendees: [{ email: "ME@berkeley.edu", self: true, responseStatus: "accepted" }, { email: "room@resource.calendar.google.com", resource: true }],
+  });
+  assert.equal(e.allDay, true);
+  assert.equal(e.recurring, true);
+  assert.equal(e.organizerSelf, true);
+  assert.equal(e.selfResponse, "accepted");
+  assert.equal(e.description, "https://partiful.com/e/x");
+  assert.equal(e.attendees[1].resource, true);
+});
+
+test("fetchSentHeaders retries 429 with backoff and reports increasing progress", async () => {
+  let gets = 0;
+  const fetchImpl = async (url) => {
+    if (url.includes("/messages?")) return res({ messages: [{ id: "m1" }, { id: "m2" }] });
+    gets += 1;
+    if (gets <= 2) return res({}, 429);
+    return res({ payload: { headers: [
+      { name: "To", value: "Ana Lee <ana.lee@berkeley.edu>, bo@x.com" }, { name: "Cc", value: "" },
+      { name: "Date", value: "Mon, 2 Mar 2026 10:00:00 -0800" } ] } });
+  };
+  const progress = [];
+  const sent = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep, onProgress: (n) => progress.push(n) });
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0].to, ["ana.lee@berkeley.edu", "bo@x.com"]);
+  assert.deepEqual(progress, [...progress].sort((a, b) => a - b));
+  assert.equal(progress.at(-1), 2);
+});
+
+test("fetchSentHeaders pages ids and caps concurrency at 10", async () => {
+  let lists = 0, inFlight = 0, maxInFlight = 0, gets = 0;
+  const fetchImpl = async (url) => {
+    if (url.includes("/messages?")) {
+      lists += 1;
+      const page = Number(new URL(url).searchParams.get("pageToken") || 0);
+      const ids = Array.from({ length: page < 2 ? 500 : 200 }, (_, i) => ({ id: `${page}-${i}` }));
+      return res({ messages: ids, nextPageToken: page < 2 ? String(page + 1) : undefined });
+    }
+    gets += 1; inFlight += 1; maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((r) => setTimeout(r, 0));
+    inFlight -= 1;
+    return res({ payload: { headers: [{ name: "To", value: "a@b.com" }, { name: "Date", value: "Mon, 2 Mar 2026 10:00:00 -0800" }] } });
+  };
+  const sent = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep });
+  assert.equal(lists, 3);
+  assert.equal(gets, 1200);
+  assert.equal(sent.length, 1200);
+  assert.ok(maxInFlight <= 10, `max in flight ${maxInFlight}`);
+});
+
+test("fetchSentHeaders gives up after 5 retries and skips that message", async () => {
+  const fetchImpl = async (url) => (url.includes("/messages?") ? res({ messages: [{ id: "m1" }] }) : res({}, 503));
+  const sent = await fetchSentHeaders("tok", { fetchImpl, sleep: noSleep });
+  assert.deepEqual(sent, []);
+});

@@ -1,4 +1,4 @@
-# Haas Wrapped — Design
+# MBA Wrapped (unofficial) — Design
 
 Date: 2026-12-02 · Owner: Travis · Status: approved 2026-12-02 · Launch: on or before 2026-12-12
 
@@ -215,9 +215,9 @@ restricted, scope); drop top classmate's email component and derive career genre
 - **Polish backlog (after skeleton):** richer animations; more interesting, culture-heavy questions
   and cards (DLP match depth, cohort lore).
 
-- **Name.** Haas brand policy bars independent groups from using the Haas name and says uses that
-  might imply endorsement need a check with UC Berkeley BCBP (the campus brand-protection office).
-  "Haas Wrapped" with the disclaimer is likely fine for a student project, but it is his risk call.
+- **Name (resolved 2026-12-02):** product and OAuth app are "MBA Wrapped (unofficial)", web client
+  `mba-wrapped-web`, to keep the Haas name out of the product title. Descriptive references to Haas
+  in copy stay, with the not-affiliated footer.
 
 ## Left to the builder
 
