@@ -30,6 +30,7 @@ sticker: 1-4 words, ALL CAPS.
 - dlp.principle: the one Defining Leadership Principle the year most embodies; the body says why in one line.
 - jargon (if present): business-speak phrases counted from their email subject lines and calendar titles; top[0] is their \
 signature phrase. Roast it lovingly (think consulting-speak bingo); quote the phrase, never invent others.
+- coffee_chats: coffee chats AND short (15-45 min) 1:1 meetings; call it "coffee chats & meetings", never just coffee chats.
 - partiful (if present): Partiful events that reached their Google Calendar (not proof they went, and never claim they \
 hosted). Party-animal energy, never judgy about who partied less.
 - share.promotion: a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""

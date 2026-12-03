@@ -7,7 +7,7 @@ const COURSE_CODE = /\b[A-Z]{2,8} ?\d{1,3}[A-Z]{0,2}\b/; // COMPSCI 260A, MBA290
 const ROOM_CODE = /\b[NSCF]\d{3}[A-Z]?\b/; // Haas rooms: N370, C250, S420K
 const CAMPUS = /Chou|Cheit|Spieker|Haas|Koret|Jacobs Hall|Wheeler|Dwinelle|Soda|Gateway|Evans|Etcheverry|Sutardja|Li Ka Shing|Stanley|Moffitt|Valley Life/i;
 const SUBJECT = /lecture|discussion|section|seminar|\blab\b|\bclass\b|course|recitation|fundamentals|intro(duction)? to|principles|managing|leading|leadership|strategy|finance|accounting|marketing|negotiat|economics|analytics|operations|entrepreneur|innovation|venture|pricing|ethics|management|policy|statistics|microecon|macroecon/i;
-const NOT_CLASS = /office hours?|\bOH\b|1:1|one[- ]on[- ]one|\bsync\b|stand-?up|meeting|\bclub\b|\bgym\b|workout|lunch|dinner|breakfast|happy hour|coffee|\bcall\b|interview|\bprep\b|\bhold\b|\bblock\b|commute|focus time|\bGBM\b|social|party/i;
+const NOT_CLASS = /office hours?|\bOH\b|1:1|one[- ]on[- ]one|\bsync\b|stand-?up|meeting|\bclub\b|\bgym\b|workout|lunch|dinner|breakfast|happy hour|coffee|\bcall\b|interview|\bprep\b|\bhold\b|\bblock\b|commute|focus time|\bGBM\b|social|party|info session|visit(ation)?\b|\btour\b|\bpanel\b|reception|webinar|admissions|open house/i;
 const MIN_CLASS_WEEKS = 4;
 const COFFEE_TITLE = /coffee|chat|catch ?up/i;
 

@@ -37,6 +37,9 @@ test("classHours ignores office hours, club meetings, gym, and non-class weekly 
     ...weekly("Consulting Club Weekly Meeting", { location: "Chou N500" }),
     ...weekly("Gym"),
     ...weekly("Case prep", { location: "C250" }),
+    ...weekly(" Campus Visitation: HSA Info Session", { mins: 75, location: "Cheit Hall, Berkeley Room C250" }),
+    ...weekly("Admissions Panel", { location: "Chou N270" }),
+    ...weekly("Recruiting Reception", { location: "Spieker Forum" }),
   ];
   assert.equal(classHours(notClass, LA), 0);
 });

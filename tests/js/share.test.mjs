@@ -37,3 +37,7 @@ test("absent stats produce no tiles and never a zero", () => {
 test("tiles use brand colors that stand out from the blue background", () => {
   for (const t of shareTiles(pub, priv, copy, {})) assert.ok(["#FDB515", "#F2F2F2"].includes(t.bg), t.bg);
 });
+
+test("the coffee tile is labeled coffee chats & meetings", () => {
+  assert.ok(shareTiles(pub, priv, copy, {}).some((t) => t.label === "COFFEE CHATS & MEETINGS"));
+});

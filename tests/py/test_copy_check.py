@@ -117,3 +117,8 @@ def test_jargon_card_validates_and_fallback_covers_it():
     c = good_copy()
     c["jargon"] = card("You said circle back 37 times")
     assert any("jargon" in p for p in validate_copy(c, MINIMAL))
+
+
+def test_fallback_names_the_coffee_card_coffee_chats_and_meetings():
+    fb = fallback_copy(FULL)
+    assert "meetings" in fb["coffee_chats"]["headline"].lower()

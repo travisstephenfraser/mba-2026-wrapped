@@ -73,7 +73,7 @@ export function renderDebug(root, report, onContinue) {
   wrap.append(el("h2", "Class check: every repeated title"),
     table(["title", "counted?", "sessions", "weeks", "hours", "why"],
       report.classDiagnosis.map((g) => [g.title, g.counted ? "yes" : "no", g.sessions, g.weeks, g.hours, g.reason])));
-  wrap.append(el("h2", "Coffee chats by title"), table(["title", "count"], report.coffeeByTitle.map((r) => [r.title, r.count])));
+  wrap.append(el("h2", "Coffee chats & meetings by title"), table(["title", "count"], report.coffeeByTitle.map((r) => [r.title, r.count])));
   wrap.append(el("h2", "Business-speak (email subjects + calendar titles)"), table(["phrase", "count"], report.jargon.map((r) => [r.phrase, r.count])));
   wrap.append(el("h2", "Partiful events by title"), table(["title", "count"], report.partifulByTitle.map((r) => [r.title, r.count])));
   wrap.append(el("h2", "Class hours by month"),
@@ -83,7 +83,7 @@ export function renderDebug(root, report, onContinue) {
     d.append(el("summary", `${m}: ${v.hours} h`), table(["date", "event", "hours"], v.events.map((e) => [e.date, e.summary, e.hours])));
     wrap.append(d);
   }
-  wrap.append(el("h2", "Coffee chats by month"),
+  wrap.append(el("h2", "Coffee chats & meetings by month"),
     table(["month", "count"], Object.entries(report.coffeeByMonth).sort().map(([m, v]) => [m, v.count])));
   for (const [m, v] of Object.entries(report.coffeeByMonth).sort()) {
     const d = el("details");
