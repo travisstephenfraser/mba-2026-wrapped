@@ -31,6 +31,12 @@ function mondayOf(dateStr, weekday) {
   return d.toISOString().slice(0, 10);
 }
 
+export const localDateOf = (iso, tz) => local(iso, tz).date;
+export function weekKey(iso, tz) {
+  const l = local(iso, tz);
+  return mondayOf(l.date, l.weekday);
+}
+
 export function isClass(e) {
   return e.recurring && (CLASS_TITLE.test(e.summary || "") || CLASS_PLACE.test(e.location || ""));
 }

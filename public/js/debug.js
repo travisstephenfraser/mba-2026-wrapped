@@ -1,0 +1,82 @@
+// ?debug=1 calibration view. Renders the user's own events in their own browser; nothing here is posted.
+import { countable, isClass, coffeeChats, busiestWeek, localDateOf, weekKey } from "./stats/calendar.js";
+import { classmateScores } from "./stats/people.js";
+
+const HOUR = 3_600_000;
+const r1 = (x) => Math.round(x * 10) / 10;
+const hours = (e) => r1((new Date(e.end) - new Date(e.start)) / HOUR);
+const row = (e, tz) => ({ date: localDateOf(e.start, tz), summary: e.summary, hours: hours(e) });
+
+export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
+  const classByMonth = {};
+  for (const e of countable(events).filter(isClass)) {
+    const m = localDateOf(e.start, tz).slice(0, 7);
+    classByMonth[m] ??= { hours: 0, events: [] };
+    classByMonth[m].events.push(row(e, tz));
+    classByMonth[m].hours = r1(classByMonth[m].hours + hours(e));
+  }
+  const coffeeByMonth = {};
+  for (const e of coffeeChats(events, tz).events) {
+    const m = localDateOf(e.start, tz).slice(0, 7);
+    coffeeByMonth[m] ??= { count: 0, events: [] };
+    coffeeByMonth[m].count += 1;
+    coffeeByMonth[m].events.push(row(e, tz));
+  }
+  const bw = busiestWeek(events, tz);
+  const weekEvents = bw ? countable(events).filter((e) => weekKey(e.start, tz) === bw.weekOf).map((e) => row(e, tz)) : [];
+  let candidates = [];
+  try { candidates = classmateScores(events, sent || [], selfEmail).slice(0, 5); } catch { /* shown as empty */ }
+  return { classByMonth, coffeeByMonth, busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, dropped };
+}
+
+function el(tag, text) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function table(headers, rows) {
+  const t = el("table");
+  const hr = el("tr");
+  headers.forEach((h) => hr.append(el("th", h)));
+  t.append(hr);
+  for (const r of rows) {
+    const tr = el("tr");
+    r.forEach((c) => tr.append(el("td", String(c))));
+    t.append(tr);
+  }
+  return t;
+}
+
+export function renderDebug(root, report, onContinue) {
+  const wrap = el("section");
+  wrap.className = "debug";
+  wrap.append(el("h1", "Calibration view (local only, never sent)"));
+  const go = el("button", "Show my wrap →");
+  go.className = "btn share";
+  go.onclick = onContinue;
+  wrap.append(go);
+
+  wrap.append(el("h2", "Dropped cards"), table(["card", "reason"], report.dropped.map((d) => [d.card, d.reason])));
+  wrap.append(el("h2", "Class hours by month"),
+    table(["month", "hours", "events"], Object.entries(report.classByMonth).sort().map(([m, v]) => [m, v.hours, v.events.length])));
+  for (const [m, v] of Object.entries(report.classByMonth).sort()) {
+    const d = el("details");
+    d.append(el("summary", `${m}: ${v.hours} h`), table(["date", "event", "hours"], v.events.map((e) => [e.date, e.summary, e.hours])));
+    wrap.append(d);
+  }
+  wrap.append(el("h2", "Coffee chats by month"),
+    table(["month", "count"], Object.entries(report.coffeeByMonth).sort().map(([m, v]) => [m, v.count])));
+  for (const [m, v] of Object.entries(report.coffeeByMonth).sort()) {
+    const d = el("details");
+    d.append(el("summary", `${m}: ${v.count}`), table(["date", "event", "hours"], v.events.map((e) => [e.date, e.summary, e.hours])));
+    wrap.append(d);
+  }
+  if (report.busiestWeek) {
+    wrap.append(el("h2", `Busiest week: ${report.busiestWeek.weekOf} (${report.busiestWeek.hours} h)`),
+      table(["date", "event", "hours"], report.busiestWeek.events.map((e) => [e.date, e.summary, e.hours])));
+  }
+  wrap.append(el("h2", "Top classmate candidates"),
+    table(["email", "small meetings", "emails"], report.candidates.map((c) => [c.email, c.sharedMeetings, c.emails])));
+  root.replaceChildren(wrap);
+}

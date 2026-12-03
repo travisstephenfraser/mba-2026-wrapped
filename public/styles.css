@@ -68,3 +68,11 @@ html, body { margin: 0; height: 100%; background: #0b1622; font-family: var(--bo
 .ob-row { font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .ob-select { font: 14px var(--body); padding: 4px 8px; }
 .onboard .btn { align-self: flex-start; height: 42px; padding: 0 20px; }
+
+/* calibration view */
+.debug { position: absolute; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); padding: 24px 40px; font-size: 13px; }
+.debug h1 { font: 800 22px var(--head); color: var(--blue); }
+.debug h2 { font: 800 15px var(--head); color: var(--blue); margin: 22px 0 6px; }
+.debug table { border-collapse: collapse; margin: 4px 0 10px; }
+.debug th, .debug td { border: 1px solid #d6d6d6; padding: 3px 8px; text-align: left; }
+.debug details { margin-left: 12px; }

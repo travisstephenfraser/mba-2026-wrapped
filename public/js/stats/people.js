@@ -10,7 +10,8 @@ const MAX_RECIPIENTS = 20;
 const others = (e) => (e.attendees || []).filter((a) => !a.self && !a.resource);
 const recipients = (m) => [...(m.to || []), ...(m.cc || [])].map((x) => x.toLowerCase());
 
-export function topClassmate(events, sent, selfEmail) {
+// All eligible classmates, best first. topClassmate takes the head; the debug view shows the top 5.
+export function classmateScores(events, sent, selfEmail) {
   const me = selfEmail.toLowerCase();
   const score = new Map();
   const bump = (email, key) => {
@@ -33,10 +34,12 @@ export function topClassmate(events, sent, selfEmail) {
     for (const email of new Set(rs)) if (eligible(email)) bump(email, "emails");
   }
 
-  let best = null;
-  for (const s of score.values()) {
-    if (!best || s.sharedMeetings + s.emails > best.sharedMeetings + best.emails) best = s;
-  }
+  return [...score.values()].sort((a, b) => (b.sharedMeetings + b.emails) - (a.sharedMeetings + a.emails));
+}
+
+export function topClassmate(events, sent, selfEmail) {
+  const me = selfEmail.toLowerCase();
+  const best = classmateScores(events, sent, selfEmail)[0] || null;
   if (!best) throw new DegenerateStatError("no classmate candidates");
   if (best.email === me || LIST_RE.test(best.email)) throw new DegenerateStatError(`degenerate winner ${best.email}`);
   return best;

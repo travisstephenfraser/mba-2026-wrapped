@@ -3,6 +3,7 @@ import { signIn, revoke, fetchProfile } from "./js/auth.js";
 import { fetchCalendarEvents, fetchSentHeaders } from "./js/google.js";
 import { buildStats } from "./js/stats/index.js";
 import { shareTiles, downloadShare } from "./js/share.js";
+import { calibrationReport, renderDebug } from "./js/debug.js";
 
 const root = document.getElementById("app");
 
@@ -87,9 +88,13 @@ async function run(cohort) {
     token = null;
     status("Writing your wrap…");
     const stats = buildStats({ events, sent, selfEmail: profile.email, firstName: profile.firstName, tz, cohort });
-    if (new URLSearchParams(location.search).has("debug")) console.table(stats.dropped);
-    const copy = await getCopy(stats.public);
-    showDeck(stats.public, stats.private, copy);
+    const copyPromise = getCopy(stats.public);
+    if (new URLSearchParams(location.search).has("debug")) {
+      const report = calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped });
+      renderDebug(root, report, async () => showDeck(stats.public, stats.private, await copyPromise));
+      return;
+    }
+    showDeck(stats.public, stats.private, await copyPromise);
   } catch (e) {
     status(`Something went wrong: ${e.message}`);
   } finally {
