@@ -45,6 +45,11 @@ def name_candidates(titles) -> set[str]:
     return out
 
 
+# The server sees one person's stats and nobody else's, so any comparison with other people is invented
+# ("Nobody else's calendar has this", 2026-12-04).
+COMPARISON = re.compile(r"\b(nobody|no one|no-one|noone) else\b|\b(everyone|everybody) else\b|"
+                        r"\bthan (anyone|anybody|everyone|everybody|most people|most of)\b|\brest of (the|your) (class|cohort)\b", re.I)
+
 # What the browser draws above each card's copy (public/js/cards.js#statFor). A headline that says the same thing again
 # reads as a stutter ("Sam / Sam"), so it counts as a problem and Claude retries.
 LABELS = {"class_hours": "hours in class", "coffee_chats": "meetings & coffee chats", "b2b_streak": "meetings back to back",
@@ -113,6 +118,8 @@ def card_problems(copy: dict, stats: dict) -> dict[str, list[str]]:
                     add(cid, f"card {cid}.{f}: unknown placeholder {{{ph}}}")
             if EMAIL_RE.search(v):
                 add(cid, f"card {cid}.{f}: contains an email address")
+            if COMPARISON.search(bare):
+                add(cid, f"card {cid}.{f}: claims a comparison with other people; you only see this one person's year")
         h = _norm(c.get("headline", ""))
         shown = [x for x in (_shown_value(cid, c, stats), LABELS.get(cid)) if x]
         if h and any(h == _norm(x) for x in shown):
@@ -138,7 +145,7 @@ def validate_copy(copy: dict, stats: dict) -> list[str]:
 def problem_kind(p: str) -> str:
     """Content-free category for logs."""
     for key, kind in (("digit", "digit"), ("number word", "number_word"), ("person's name", "name"), ("placeholder", "placeholder"),
-                      ("email", "email"), ("repeats", "repeat")):
+                      ("email", "email"), ("repeats", "repeat"), ("comparison", "comparison")):
         if key in p:
             return kind
     return "structure"

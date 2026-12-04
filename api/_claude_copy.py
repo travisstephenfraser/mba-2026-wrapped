@@ -23,6 +23,8 @@ bodies and stickers of the stat cards.
 Hard rules:
 - Write NO numbers at all: no digits, no number words (seven, a dozen, twice), no "3x", "#1", "%", or times. Each card's \
 number is displayed separately right above your text, so write around it ("That's a lot of coffee.").
+- You see this one student's year and nobody else's: never compare them with other people ("nobody else", "more than \
+anyone", "the rest of the class").
 - Never write a person's name. Refer to courses by their topic, not their course codes.
 - Names and companies only through these placeholders: {first_name}, {top_classmate}, {company_1}, {company_2}, {company_3}. \
 No other braces.

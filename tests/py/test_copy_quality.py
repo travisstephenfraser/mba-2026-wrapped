@@ -172,3 +172,13 @@ def test_one_bad_card_falls_back_alone_and_claude_keeps_the_rest(
     log = capsys.readouterr().out
     assert '"source": "mixed"' in log and '"kinds": {"number_word": 1}' in log
     assert "seven" not in log
+
+
+@pytest.mark.parametrize("line", ["Nobody else's calendar has this.", "No one else in the class booked this.",
+                                  "You out-coffee'd everyone else.", "More coffee chats than anyone at Haas."])
+def test_copy_never_claims_a_comparison_the_app_cannot_make(line):
+    # The server sees one person's stats and nobody else's; "nobody else" is an invented claim.
+    s = next(stat_variants())
+    c = claude_like(s)
+    c["coffee_chats"]["body"] = line
+    assert any("compar" in p for p in validate_copy(c, s)), line

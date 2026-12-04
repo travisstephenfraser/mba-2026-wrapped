@@ -13,7 +13,12 @@ const BORING = /\b(meeting|sync|1:1|office hours?|interview|lecture|class|sectio
 // ("Priya's goat yoga", "Sam & Ana karaoke"; the scrubber only strips names after "w/"): the user can opt in for
 // themselves, not for the classmate. Party titles (beer pong, burlesque) are fine because the whole card is opt-in
 // (onboarding, off by default). Birthdays aren't scored at all: they're almost always someone's.
-const NAMED = /\p{Lu}\p{Ll}+['’]s\b|\p{Lu}\p{Ll}+\s*(?:&|\+|<>|\/|\bx\b|\band\b)\s*\p{Lu}\p{Ll}+/u;
+// Possessives in any case ("Johnny's", "JOHNNY'S") and "Sam & Ana" pairs. An all-caps possessive with no apostrophe
+// ("JOHNNYS") can't be told from a plural, so the occasions that carry someone's name are skipped outright: a birthday,
+// shower or farewell is almost always someone's (escape 2026-12-04: "JOHNNYS BDAY POTLUCK | Partiful").
+const NAMED = /\p{L}+['’]s\b|\p{Lu}\p{Ll}+\s*(?:&|\+|<>|\/|\bx\b|\band\b)\s*\p{Lu}\p{Ll}+/iu;
+const SOMEONES = /\b(b-?day|bday|birthday|bachelor(ette)?|bridal|shower|wedding|engagement|farewell|going[- ]away|send[- ]?off|housewarming|anniversary|retirement|memorial|funeral)s?\b/i;
+const PARTIFUL_SUFFIX = /\s*(?:[|·–-]|\bvia\b)\s*partiful\s*$/i; // "Murder mystery night | Partiful"
 const COURSE_CODE = /\b[A-Z]{2,8} ?\d{1,3}[A-Z]{0,2}\b/; // MBA 205, UGBA 10 (case-sensitive)
 const EMOJI = /\p{Extended_Pictographic}/gu;
 export const MIN_WACKY = 3;
@@ -40,8 +45,8 @@ export function wackyCandidates(events, { limit = MAX_CANDIDATES } = {}) {
   const count = new Map();
   for (const e of events) {
     if (!attending(e) || e.recurring || SENSITIVE.test(e.summary || "")) continue;
-    const t = scrubTitle(e.summary).replace(/\s*\b(w\/|with)$/i, "").trim(); // "Karaoke w/" reads as "Karaoke"
-    if (!t || NAMED.test(t)) continue;
+    const t = scrubTitle(e.summary).replace(PARTIFUL_SUFFIX, "").replace(/\s*\b(w\/|with)$/i, "").trim(); // "Karaoke w/" reads as "Karaoke"
+    if (!t || NAMED.test(t) || SOMEONES.test(t)) continue;
     const k = `${e.start}|${e.end}|${t.toLowerCase()}`;
     if (seen.has(k)) continue;
     seen.add(k);
