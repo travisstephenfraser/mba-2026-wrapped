@@ -78,3 +78,16 @@ test("calibrationReport lists top external domains with bucket and how it was cl
   assert.deepEqual(r.domains[0], { domain: "acme.ai", count: 2, bucket: "tech", via: "pattern" });
   assert.ok(r.domains.some((d) => d.domain === "bakery.com" && d.via === "unknown"));
 });
+
+test("calibrationReport shows the clique, each candidate's vibe, and the scored wacky shortlist", async () => {
+  const { ev, who } = await import("./fixtures/events.mjs");
+  const crew = ["ana@berkeley.edu", "bo@berkeley.edu"];
+  const day = (d, summary, attendees = []) => ev({ start: `2026-04-${d}T10:00:00-07:00`, end: `2026-04-${d}T11:00:00-07:00`, summary, attendees: attendees.map(who) });
+  const events = [day("01", "Case prep", crew), day("02", "Mock interview", crew), day("03", "Case drill", crew), day("04", "Goat yoga")];
+  const r = calibrationReport({ events, sent: [], selfEmail: ME, tz: LA, dropped: [] });
+  assert.deepEqual(r.clique, { members: crew, gatherings: 3, vibe: "recruiting" });
+  assert.equal(r.candidates[0].vibe, "recruiting");
+  assert.deepEqual(r.wacky.map((w) => w.title), ["Goat yoga"]);
+  assert.ok(r.wacky[0].score >= 3);
+  assert.ok(calibrationReport({ events: [], sent: [], selfEmail: ME, tz: LA, dropped: [] }).clique.error);
+});

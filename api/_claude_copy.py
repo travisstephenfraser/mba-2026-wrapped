@@ -5,6 +5,7 @@ import anthropic
 
 from api._copy_check import DLPS, COHORT_MATCHES, STAT_CARDS, CARD_IDS
 from api._personas import PERSONAS, MEANINGS
+from api._vibes import MEANINGS as VIBE_MEANINGS
 
 MODEL = "claude-sonnet-5-5"
 
@@ -44,8 +45,17 @@ hours); call it "meetings & coffee chats", never just coffee chats.
 {personas} Riff on that persona (and the runner_up, if any, as a secret side quest); never say "genre" or the id.
 - partiful (if present): Partiful events that reached their Google Calendar (not proof they went, and never claim they \
 hosted). Party-animal energy, never judgy about who partied less.
+- top_classmate (if present): their partner in crime, named on the card. vibe is what most of their shared meetings were \
+({vibes}); riff on it ("a foxhole forged in deck reviews"). also = runner-up partners, already named on the card: you may \
+nod to "the rest of the crew" but never name or count them.
+- clique (if present): a small crew of classmates who kept turning up together in group meetings; their names are drawn on \
+the card. vibe says what those gatherings mostly were. Squad energy; never guess who they are.
+- wacky_event (if present): candidates is a shortlist of the user's own one-off calendar events whose titles sounded \
+wacky. Set pick to the single wackiest one, copied exactly; it is drawn big above your text. Roast it lovingly, like a \
+friend who saw it on their calendar. Never imply anything embarrassing, risky or sensitive about it.
 - share.promotion: a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""
 SYSTEM = SYSTEM.replace("{personas}", "Personas: " + "; ".join(f"{k} = {v} ({MEANINGS[k]})" for k, v in PERSONAS.items()) + ".")
+SYSTEM = SYSTEM.replace("{vibes}", "; ".join(f"{k} = {v}" for k, v in VIBE_MEANINGS.items()))
 
 
 def _card_schema(extra=None):
@@ -66,6 +76,8 @@ def copy_schema(stats: dict) -> dict:
             extra = {"match": {"type": "string", "enum": COHORT_MATCHES}}
         elif cid == "share":
             extra = {"promotion": {"type": "string"}}
+        elif cid == "wacky_event":
+            extra = {"pick": {"type": "string", "enum": list(stats["wacky_event"]["candidates"])}}
         cards[cid] = _card_schema(extra)
     return {"type": "object", "properties": cards, "required": list(cards), "additionalProperties": False}
 

@@ -80,3 +80,58 @@ test("local copy never repeats the value or label it sits under", () => {
     assert.equal(visibleHeadline(stat, h), h, `${id}: "${h}" repeats ${JSON.stringify(stat)}`);
   }
 });
+
+// Partners in crime, clique, wackiest event (synthetic names only).
+import { CARD_ORDER, listJoin } from "../../public/js/cards.js";
+
+test("the new cards sit next to their neighbors in the deck", () => {
+  assert.equal(CARD_ORDER.indexOf("clique"), CARD_ORDER.indexOf("top_classmate") + 1);
+  assert.equal(CARD_ORDER.indexOf("wacky_event"), CARD_ORDER.indexOf("partiful") + 1);
+});
+
+test("listJoin reads naturally", () => {
+  assert.equal(listJoin(["Ana"]), "Ana");
+  assert.equal(listJoin(["Ana", "Bo"]), "Ana & Bo");
+  assert.equal(listJoin(["Ana", "Bo", "Cy"]), "Ana, Bo & Cy");
+});
+
+test("partner in crime shows the meeting vibe and named runners-up locally", () => {
+  const pub = { top_classmate: { shared_meetings: 9, emails: 14, vibe: "group_project",
+    also: [{ shared_meetings: 5, emails: 3, vibe: "social" }, { shared_meetings: 4, emails: 2, vibe: "coffee" }] } };
+  const s = statFor("top_classmate", pub, { top_classmate: "Ana", also_partners: ["Bo", "Cy"] }, {});
+  assert.equal(s.value, "Ana");
+  assert.equal(s.label, "9 meetings · 14 emails");
+  assert.deepEqual(s.roster, ["Your group-project foxhole buddy", "Also: Bo, your official plus-one", "Also: Cy, your coffee-chat regular"]);
+});
+
+test("clique names its members, counts the unnamed ones, and says what the crew does", () => {
+  const pub = { clique: { size: 4, gatherings: 7, vibe: "recruiting" } };
+  assert.deepEqual(statFor("clique", pub, { clique: ["Ana", "Bo", "Cy"] }, {}),
+    { value: "Ana, Bo, Cy + 1", label: "7 get-togethers · 5 of you", roster: ["Your recruiting support group"] });
+  assert.equal(statFor("clique", pub, { clique: [] }, {}).value, "Your crew");
+  assert.equal(statFor("clique", { clique: { size: 2, gatherings: 3, vibe: "social" } }, { clique: ["Ana", "Bo"] }, {}).value, "Ana & Bo");
+});
+
+test("wacky event shows Claude's pick only if it is one of the candidates", () => {
+  const pub = { wacky_event: { candidates: ["Goat yoga 🐐", "Silent disco"] } };
+  assert.deepEqual(statFor("wacky_event", pub, {}, { wacky_event: { pick: "Silent disco" } }),
+    { value: "“Silent disco”", label: "your wackiest calendar event" });
+  assert.equal(statFor("wacky_event", pub, {}, { wacky_event: { pick: "Made up" } }).value, "“Goat yoga 🐐”");
+  assert.equal(statFor("wacky_event", pub, {}, {}).value, "“Goat yoga 🐐”");
+  const long = { wacky_event: { candidates: ["x".repeat(120)] } };
+  assert.ok(statFor("wacky_event", long, {}, {}).value.length <= 62);
+});
+
+test("local copy covers the new cards without digits or repeated headlines", () => {
+  const pub = { top_classmate: { shared_meetings: 9, emails: 14, vibe: "club", also: [] },
+    clique: { size: 3, gatherings: 7, vibe: "social" }, wacky_event: { candidates: ["Goat yoga"] } };
+  const priv = { top_classmate: "Ana", clique: ["Ana", "Bo", "Cy"] };
+  const c = localCopy(pub);
+  for (const id of ["top_classmate", "clique", "wacky_event"]) {
+    assert.ok(c[id], id);
+    assert.equal(/\d/.test(JSON.stringify(c[id])), false, id);
+    const h = fillPlaceholders(c[id].headline, priv);
+    assert.equal(visibleHeadline(statFor(id, pub, priv, c), h), h, id);
+  }
+  assert.equal(c.wacky_event.pick, "Goat yoga");
+});

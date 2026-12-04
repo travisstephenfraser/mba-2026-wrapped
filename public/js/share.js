@@ -1,5 +1,5 @@
 // Share image: a collage of scalloped stamp tiles on a 1080x1920 canvas. Names are off unless the user opts in.
-import { clock } from "./cards.js";
+import { clock, listJoin } from "./cards.js";
 import { ARCHETYPES } from "./stats/archetype.js";
 const BLUE = "#003057";
 const GOLD = "#FDB515";
@@ -25,6 +25,7 @@ export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
   if (pub.jargon?.top?.[0]) add(`\u201c${pub.jargon.top[0].phrase}\u201d`, `YOUR SIGNATURE PHRASE \u00b7 ${fmt(pub.jargon.top[0].count)}x`);
   if (pub.class_hours) add(fmt(pub.class_hours), "HOURS IN CLASS");
   if (pub.top_classmate && includeNames && priv?.top_classmate) add(priv.top_classmate, "PARTNER IN CRIME");
+  if (pub.clique && includeNames && priv?.clique?.length >= 2) add(listJoin(priv.clique), "YOUR CLIQUE");
   if (pub.b2b_streak) add(fmt(pub.b2b_streak), "MEETINGS BACK TO BACK");
   if (pub.latest_night?.end_local) add(clock(pub.latest_night.end_local), "LATEST CALENDAR EXIT");
   if (copy?.cohort?.match) add(copy.cohort.match, "COHORT ENERGY");

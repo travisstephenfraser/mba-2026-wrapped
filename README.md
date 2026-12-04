@@ -4,7 +4,7 @@
 
 **A Spotify-Wrapped-style story deck of an MBA student's year, computed in their own browser from read-only Google Calendar and sent-mail headers.**
 
-MBA 2026 Wrapped turns a Berkeley Haas MBA student's 2026 into a tap-through deck: hours in class, meetings and coffee chats, busiest week, latest night, back-to-back streak, top classmate, signature business-speak phrase, career genre, Partiful events, cohort energy, and a Defining Leadership Principle match. It ends with a shareable 1080×1920 PNG. It is for Haas classmates, who sign in with their berkeley.edu Google account.
+MBA 2026 Wrapped turns a Berkeley Haas MBA student's 2026 into a tap-through deck: hours in class, meetings and coffee chats, busiest week, latest night, back-to-back streak, partners in crime (with the vibe of your meetings), your clique, signature business-speak phrase, career genre, Partiful events, your wackiest event, cohort energy, and a Defining Leadership Principle match. It ends with a shareable 1080×1920 PNG. It is for Haas classmates, who sign in with their berkeley.edu Google account.
 
 The idea that shaped it: **the browser does all the data work, and the server only writes words.** Every number on a card is computed client-side from the user's own data. Claude writes the jokes around the numbers and is forbidden from writing numbers at all; a validator rejects any digit or number word. Names, email addresses, subject lines and event descriptions never leave the browser.
 
@@ -53,7 +53,7 @@ Screenshots use the `?fixture=1` sample data and synthetic events; no real stude
 ## Features
 
 - Read-only Google sign-in. The access token stays in memory and is revoked once fetching finishes.
-- Stats computed in the browser: class hours, meetings and coffee chats, busiest week, latest night, back-to-back streak, top classmate, career genre, signature phrase, Partiful events.
+- Stats computed in the browser: class hours, meetings and coffee chats, busiest week, latest night, back-to-back streak, partners in crime and their meeting vibes, clique, career genre, signature phrase, Partiful events, wackiest-event shortlist.
 - Claude-written, Berkeley-flavored card copy with a template fallback; a finished scan is never lost to a copy failure.
 - A shareable 1080×1920 PNG drawn on a canvas, with classmate names off by default.
 - A loading screen with a measured time estimate and rotating corporate-speak quips.
@@ -163,6 +163,8 @@ node --test 'tests/js/*.test.mjs'     # 126 tests
 | `tests/js/calendar.test.mjs` | Calendar stats: class cadence rule, busiest week by Monday, latest night past midnight in the calendar's zone, back-to-back streak |
 | `tests/js/meetings.test.mjs` | Meetings count group syncs, organizer-only invites, booking-tool copies and HSA bookings; talks, parties, classes and personal blocks do not |
 | `tests/js/people.test.mjs` | Top classmate scoring and its degeneracy guard; career genre and company names |
+| `tests/js/crew.test.mjs` | Meeting vibes from shared titles; the clique's greedy grouping, thresholds and tie-breaks |
+| `tests/js/wacky.test.mjs` | Wacky-event scoring and the shortlist: attended one-offs only, scrubbed like every title that leaves |
 | `tests/js/build-stats.test.mjs` | The public/private split: no email, domain or classmate name in `public`; dropped cards carry reasons |
 | `tests/js/google.test.mjs` | Fetchers: recurring instances kept, cross-calendar duplicates merged, 429/403 retries with jitter, pacing, read diagnostics, ownership flags |
 | `tests/js/jargon.test.mjs` | Business-speak counting and the template guard |
@@ -175,6 +177,7 @@ node --test 'tests/js/*.test.mjs'     # 126 tests
 | `tests/js/audit-*.test.mjs` | Regressions from the independent measurement audit: calendar, people, privacy |
 | `tests/py/test_copy_check.py` | Validator rejects digits, number words, unknown placeholders, emails and title names; fallback copy is digit-free and valid |
 | `tests/py/test_copy_endpoint.py` | Endpoint: Claude vs fallback, input caps, malformed bodies, rate limit, retry budget, timeouts, no-content logging |
+| `tests/py/test_crew_copy.py` | Partner, clique and wacky-event cards: shape checks, vibe lists match the browser, the pick must be a candidate |
 | `tests/py/test_health.py` | Health endpoint and client-ID serving |
 
 ```console

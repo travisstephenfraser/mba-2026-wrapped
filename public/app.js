@@ -114,7 +114,7 @@ async function run(cohort, signer) {
       tz, cohort, sentIncomplete: gmailFailed });
     const copyPromise = getCopy(stats.public);
     if (debug) {
-      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped }), gmailDiag,
+      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, selfName: profile.fullName, tz, dropped: stats.dropped }), gmailDiag,
         comparison: gmail && sent ? methodComparison({ events, gmail, sent, selfEmail: profile.email, fullDiag }) : null };
       renderDebug(root, report, async () => showDeck(stats.public, stats.private, await copyPromise));
       return;

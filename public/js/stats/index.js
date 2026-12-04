@@ -1,24 +1,13 @@
 // Splits stats into what may leave the browser (public) and what fills placeholders locally (private).
 import { classHours, coffeeChats, busiestWeek, latestNight, b2bStreak, meetingHours, countable, partifulEvents, attending } from "./calendar.js";
-import { topClassmate, topClassmateByCounts, topCompanies } from "./people.js";
+import { topClassmate, topClassmateByCounts, topCompanies, partners, partnersByCounts } from "./people.js";
+import { clique, partnerVibe } from "./crew.js";
+import { wackyCandidates } from "./wacky.js";
 import { jargonCounts, jargonFromCounts } from "./jargon.js";
 import { archetype } from "./archetype.js";
 
-// Unicode-aware so josé@berkeley.edu is caught here exactly as Python's \w catches it server-side.
-// Must match a superset of the server's [\w-] domain, or a title passes here and 400s there (x@a_b.com).
-export const EMAIL_RE = /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+/u;
-const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "gu");
-// Calendar titles go to Claude, so strip what identifies people or is sensitive before they leave.
-const SENSITIVE = /therap|counsel|psychiatr|\bdr\.?\s|doctor|dentist|medical|clinic|\bhealth\b|ob-?gyn|surgery|hospital|pregnan|immigration|visa\b|lawyer|attorney|\bappt\b|appointment/i;
-const SCRUB = [
-  /https?:\/\/\S+/gi,                                                         // links (zoom, docs)
-  /\S+\s*(\[at\]|\(at\)|\sat\s)\s*\S+\s*(\[dot\]|\(dot\)|\sdot\s)\s*\S+/gi,           // jane[at]berkeley[dot]edu
-  /\b(pw|pwd|password|passcode|pin)\b\s*[:#]?\s*\S+/gi,                         // passwords
-  /\+?\d[\d\s().-]{7,}\d/g,                                                     // phone numbers
-  /\d{5,}/g,                                                                   // meeting ids, long digit runs
-  /\([^)]*\)/g,                                                                // parentheticals: "(McKinsey)"
-];
-const WITH_NAME = /\b(w\/\s*|with\s+)[^,;|()\-–:]+/gi;                         // "Coffee w/ Sarah Chen", "w/Sarah" -> "Coffee w/"
+import { EMAIL_RE, SENSITIVE, scrubTitle } from "./scrub.js";
+export { EMAIL_RE };
 const MAX_TITLES = 300;
 
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
@@ -61,9 +50,7 @@ export function cleanTitles(events) {
   const freq = new Map();
   for (const e of events) {
     if (!attending(e) || SENSITIVE.test(e.summary || "")) continue; // never send others' or unanswered titles
-    let t = String(e.summary || "").replace(EMAIL_RE_G, "");
-    for (const re of SCRUB) t = t.replace(re, " ");
-    t = t.replace(WITH_NAME, (_, w) => w.trim()).replace(/\s+/g, " ").trim();
+    const t = scrubTitle(e.summary);
     if (t) freq.set(t, (freq.get(t) || 0) + 1);
   }
   return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TITLES).map(([t]) => t);
@@ -107,18 +94,38 @@ export function buildStats({ events, sent = null, gmail = null, selfEmail, first
   });
   attempt("b2b_streak", () => b2bStreak(events, tz));
 
-  const classmate = (t) => {
+  // Partners in crime: the top classmate plus up to two runners-up who clear the same bar, each with the vibe of the
+  // meetings you shared. Vibes and counts go public; names stay here. A runner-up with no usable name is skipped.
+  const MAX_ALSO = 2;
+  const classmate = (t, pool) => {
     priv.top_classmate = t.name || nameFromEmail(t.email);
-    return { shared_meetings: t.sharedMeetings, emails: t.emails };
+    const also = [];
+    priv.also_partners = [];
+    for (const p of safe(pool, [])) {
+      const name = p.name || nameFromEmail(p.email);
+      if (p.email === t.email || !name || also.length >= MAX_ALSO) continue;
+      also.push({ shared_meetings: p.sharedMeetings, emails: p.emails, vibe: safe(() => partnerVibe(events, p.email), "mystery") });
+      priv.also_partners.push(name);
+    }
+    return { shared_meetings: t.sharedMeetings, emails: t.emails, vibe: safe(() => partnerVibe(events, t.email), "mystery"), also };
   };
   if (gmail) {
     if (failed.has("candidates") || !gmail.candidateEmails) dropped.push({ card: "top_classmate", reason: "gmail_incomplete" });
-    else attempt("top_classmate", () => classmate(topClassmateByCounts(events, gmail.candidateEmails, selfEmail, { selfName })));
+    else attempt("top_classmate", () => classmate(topClassmateByCounts(events, gmail.candidateEmails, selfEmail, { selfName }),
+      () => partnersByCounts(events, gmail.candidateEmails, selfEmail, { selfName })));
   } else if (sent === null) {
     dropped.push({ card: "top_classmate", reason: gmailReason });
   } else {
-    attempt("top_classmate", () => classmate(topClassmate(events, sent, selfEmail, { selfName })));
+    attempt("top_classmate", () => classmate(topClassmate(events, sent, selfEmail, { selfName }),
+      () => partners(events, sent, selfEmail, { selfName })));
   }
+
+  // Clique: calendar only, so it doesn't need Gmail. Members without a usable name still count in size.
+  attempt("clique", () => {
+    const c = clique(events, selfEmail, { selfName });
+    priv.clique = c.members.map((m) => m.name || nameFromEmail(m.email)).filter(Boolean);
+    return { size: c.members.length, gatherings: c.gatherings, vibe: c.vibe };
+  });
 
   attempt("career_genre", () => {
     topCompanies(coffee.events).forEach((c, i) => { priv[`company_${i + 1}`] = c; });
@@ -145,6 +152,11 @@ export function buildStats({ events, sent = null, gmail = null, selfEmail, first
   attempt("partiful", () => {
     const p = partifulEvents(events);
     return p.events > 0 ? p : null;
+  });
+
+  attempt("wacky_event", () => {
+    const candidates = wackyCandidates(events);
+    return candidates.length ? { candidates } : null;
   });
 
   pub.totals = {
