@@ -5,13 +5,15 @@ import { classifyDomain } from "./stats/domains.js";
 import { jargonCounts, jargonCountsRaw, PHRASES } from "./stats/jargon.js";
 import { jargonTexts, calendarTitleTexts } from "./stats/index.js";
 import { archetype } from "./stats/archetype.js";
+import { clique, partnerVibe } from "./stats/crew.js";
+import { wackyCandidates, wackyScore } from "./stats/wacky.js";
 
 const HOUR = 3_600_000;
 const r1 = (x) => Math.round(x * 10) / 10;
 const hours = (e) => r1((new Date(e.end) - new Date(e.start)) / HOUR);
 const row = (e, tz) => ({ date: localDateOf(e.start, tz), summary: e.summary, hours: hours(e) });
 
-export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
+export function calibrationReport({ events, sent, selfEmail, selfName = "", tz, dropped }) {
   const classByMonth = {};
   for (const e of classEvents(events, tz)) {
     const m = localDateOf(e.start, tz).slice(0, 7);
@@ -37,14 +39,23 @@ export function calibrationReport({ events, sent, selfEmail, tz, dropped }) {
   const partifulByTitle = byTitle(events.filter(isPartiful));
   const diagnosis = classDiagnosis(events, tz).map(({ events: _e, ...g }) => g);
   let candidates = [];
-  try { candidates = classmateScores(events, sent || [], selfEmail).slice(0, 5); } catch { /* shown as empty */ }
+  try {
+    candidates = classmateScores(events, sent || [], selfEmail, { selfName }).slice(0, 5)
+      .map((c) => ({ ...c, vibe: partnerVibe(events, c.email) }));
+  } catch { /* shown as empty */ }
+  let crew;
+  try {
+    const c = clique(events, selfEmail, { selfName });
+    crew = { members: c.members.map((m) => m.email), gatherings: c.gatherings, vibe: c.vibe };
+  } catch (err) { crew = { error: err.message }; }
+  const wacky = wackyCandidates(events, { limit: 15 }).map((title) => ({ title, score: wackyScore(title) }));
   const jargon = jargonCounts(jargonTexts(events, sent));
   const dCount = new Map();
   for (const d of externalDomains(events, sent)) dCount.set(d, (dCount.get(d) || 0) + 1);
   const domains = [...dCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20)
     .map(([domain, count]) => ({ domain, count, ...classifyDomain(domain) }));
   return { domains, jargon, classByMonth, coffeeByMonth, coffeeByTitle, partifulByTitle, classDiagnosis: diagnosis,
-    busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, dropped };
+    busiestWeek: bw ? { ...bw, events: weekEvents } : null, candidates, clique: crew, wacky, dropped };
 }
 
 // Search path (what users get) next to the full read (the reference), per card input. A mismatch is a calibration
@@ -146,6 +157,11 @@ export function renderDebug(root, report, onContinue) {
       table(["date", "event", "hours"], report.busiestWeek.events.map((e) => [e.date, e.summary, e.hours])));
   }
   wrap.append(el("h2", "Top classmate candidates"),
-    table(["email", "small meetings", "emails"], report.candidates.map((c) => [c.email, c.sharedMeetings, c.emails])));
+    table(["email", "small meetings", "emails", "meeting vibe"], report.candidates.map((c) => [c.email, c.sharedMeetings, c.emails, c.vibe])));
+  wrap.append(el("h2", "Clique (group meetings; every week of a series counts)"), report.clique.error
+    ? el("p", `dropped (${report.clique.error})`)
+    : table(["members", "gatherings", "vibe"], [[report.clique.members.join(", "), report.clique.gatherings, report.clique.vibe]]));
+  wrap.append(el("h2", "Wackiest-event shortlist (top five go to Claude to pick from)"),
+    table(["title, as scrubbed", "score"], report.wacky.map((w) => [w.title, w.score])));
   root.replaceChildren(wrap);
 }

@@ -56,23 +56,27 @@ function onboarding() {
   const consent = el("input");
   consent.type = "checkbox";
   consentLabel.append(consent, document.createTextNode(" I get what's read, where it goes, and the limits."));
+  const wackyLabel = el("label", "ob-row");
+  const wacky = el("input");
+  wacky.type = "checkbox"; // off by default: the wackiest-event card can pick a party title
+  wackyLabel.append(wacky, document.createTextNode(" Add my wackiest event. It can pick a party title (yes, that kegger), so it's off unless you tick it."));
   const go = el("button", "btn share", "Sign in with Google");
   const note = el("p", "body ob-note", "Getting Google sign-in ready…");
   go.disabled = true;
   let signer = null;
   const refresh = () => { go.disabled = !(consent.checked && signer); };
   consent.onchange = refresh;
-  go.onclick = () => run(cohort.value || null, signer); // run() calls signer.request() before any await
+  go.onclick = () => run(cohort.value || null, signer, wacky.checked); // run() calls signer.request() before any await
   fetch("/api/health").then((r) => r.json()).then(({ client_id: id }) => {
     if (!id) throw new Error("Google client is not configured");
     return prepareSignIn(id);
   }).then((s) => { signer = s; note.textContent = ""; refresh(); })
     .catch((e) => { note.textContent = `Sign-in unavailable: ${e.message}. If you opened this inside an app, try Safari or Chrome.`; });
-  card.append(cohortLabel, consentLabel, go, note);
+  card.append(cohortLabel, wackyLabel, consentLabel, go, note);
   root.replaceChildren(card);
 }
 
-async function run(cohort, signer) {
+async function run(cohort, signer, includeWacky = false) {
   let token = null;
   let progress = null;
   let letSleep = null;
@@ -111,10 +115,10 @@ async function run(cohort, signer) {
     token = null;
     progress.writing();
     const stats = buildStats({ events, gmail, selfEmail: profile.email, firstName: profile.firstName, selfName: profile.fullName,
-      tz, cohort, sentIncomplete: gmailFailed });
+      tz, cohort, sentIncomplete: gmailFailed, includeWacky });
     const copyPromise = getCopy(stats.public);
     if (debug) {
-      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, tz, dropped: stats.dropped }), gmailDiag,
+      const report = { ...calibrationReport({ events, sent, selfEmail: profile.email, selfName: profile.fullName, tz, dropped: stats.dropped }), gmailDiag,
         comparison: gmail && sent ? methodComparison({ events, gmail, sent, selfEmail: profile.email, fullDiag }) : null };
       renderDebug(root, report, async () => showDeck(stats.public, stats.private, await copyPromise));
       return;

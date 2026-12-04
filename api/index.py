@@ -26,9 +26,11 @@ from api._claude_copy import generate_copy
 from api._copy_check import EMAIL_RE, card_problems, problem_kind, validate_copy
 from api._templates import fallback_copy
 from api._personas import PERSONAS
+from api._vibes import VIBES
 
 PUBLIC_KEYS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-               "top_classmate", "jargon", "career_genre", "partiful", "totals", "cohort", "titles"}
+               "top_classmate", "clique", "jargon", "career_genre", "partiful", "wacky_event", "totals", "cohort", "titles"}
+MAX_ALSO_PARTNERS, MAX_WACKY_CANDIDATES = 2, 5
 RATE_LIMIT, RATE_WINDOW = 30, 60.0  # campus Wi-Fi puts many students behind one NAT IP
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # a real stats body is a few KB; bigger is spend abuse
 MAX_TITLES, MAX_TITLE_LEN = 300, 150
@@ -45,13 +47,27 @@ def _shape_problems(s: dict) -> list[str]:
             bad.append(k)
     shapes = {"busiest_week": {"hours": NUM, "week_of": str}, "latest_night": {"end_local": str, "date": str},
               "top_classmate": {"shared_meetings": NUM, "emails": NUM}, "career_genre": {"genre": str, "share_pct": NUM},
-              "partiful": {"events": NUM}}
+              "partiful": {"events": NUM}, "clique": {"size": NUM, "gatherings": NUM, "vibe": str}}
     for k, fields in shapes.items():
         if k in s and not (isinstance(s[k], dict) and all(isinstance(s[k].get(f), t) for f, t in fields.items())):
             bad.append(k)
     if isinstance(s.get("career_genre"), dict) and (
             s["career_genre"].get("genre") not in PERSONAS or s["career_genre"].get("runner_up") not in (None, *PERSONAS)):
         bad.append("career_genre")
+    tc = s.get("top_classmate")
+    if isinstance(tc, dict):
+        also = tc.get("also", [])
+        if tc.get("vibe", "mystery") not in VIBES or not (isinstance(also, list) and len(also) <= MAX_ALSO_PARTNERS and all(
+                isinstance(p, dict) and isnum(p.get("shared_meetings")) and isnum(p.get("emails")) and p.get("vibe") in VIBES
+                for p in also)):
+            bad.append("top_classmate")
+    if isinstance(s.get("clique"), dict) and s["clique"].get("vibe") not in VIBES:
+        bad.append("clique")
+    if "wacky_event" in s:
+        c = s["wacky_event"].get("candidates") if isinstance(s["wacky_event"], dict) else None
+        if not (isinstance(c, list) and 1 <= len(c) <= MAX_WACKY_CANDIDATES
+                and all(isinstance(x, str) and 0 < len(x) <= MAX_TITLE_LEN for x in c)):
+            bad.append("wacky_event")
     if "jargon" in s:
         j = s["jargon"]
         ok = isinstance(j, dict) and isinstance(j.get("top"), list) and len(j["top"]) <= 5 and all(

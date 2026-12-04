@@ -150,6 +150,35 @@ CLASSMATE = [
         "DYNAMIC DUO",
     ),
 ]
+# What the partner-in-crime card says about the kind of meetings you shared (stats.top_classmate.vibe).
+PARTNER_BODY = {
+    "group_project": "Shared decks, shared deadlines and a Google Doc with way too many comments. Foxhole certified.",
+    "recruiting": "Mock interviews, case drills and pep talks before every superday. Somebody hire the pair of you.",
+    "study": "Problem sets, exam cram and a mutual vow to never speak of that midterm again.",
+    "club": "Board meetings, event planning and a group chat that never sleeps. The club runs on you both.",
+    "social": "If there was a party, you were both on the list. Probably as a package deal.",
+    "coffee": "So many coffee chats that the baristas think you have a standing reservation.",
+    "mystery": "Lots of meetings, very vague titles. Whatever you were plotting with {top_classmate}, we respect it.",
+}
+CLIQUE = [
+    ("Same faces, every invite", "SQUAD GOALS"),
+    ("The group chat, but on a calendar", "THE CREW"),
+    ("Where one goes, the rest RSVP", "TRAVEL IN PACKS"),
+]
+CREW_BODY = {  # the vibe's own name ("Your party crew") is already printed above the copy, so these don't repeat it
+    "group_project": "Deck reviews, deadline panics and one hero who always ends up formatting the slides.",
+    "recruiting": "Case drills, interview debriefs and an unreasonable amount of moral support.",
+    "study": "Cram sessions, shared notes and snacks of questionable nutritional value.",
+    "club": "Board meetings, event planning and quiet plans for world domination.",
+    "social": "The people who made sure your calendar wasn't all coffee chats.",
+    "coffee": "Same table, same crew, same oat-milk debate.",
+    "mystery": "A secret society with a shared calendar. What you meet about stays between you and Oski.",
+}
+WACKY = [
+    ("Your calendar's plot twist", "Somewhere between case prep and coffee chats, you said yes to this. No notes.", "MAIN CHARACTER"),
+    ("Not on the syllabus", "Of everything on your calendar this year, this is the one we'd ask about first.", "LEGENDARY RSVP"),
+    ("The receipt says it happened", "Your calendar has seen things, and this was the wildest. Oski is impressed.", "NO REGRETS"),
+]
 JARGON = {
     "sync": "You don't meet, you sync. It's like a meeting, but with better posture.",
     "circle back": "You circle back so often you're technically in orbit.",
@@ -259,7 +288,14 @@ def fallback_copy(s: dict) -> dict:
     if "b2b_streak" in s:
         c["b2b_streak"] = _card("Your longest streak", *pick(B2B))
     if "top_classmate" in s:
-        c["top_classmate"] = _card("Your partner in crime", *pick(CLASSMATE))
+        headline, body, sticker = pick(CLASSMATE)
+        vibe = s["top_classmate"].get("vibe")
+        if vibe in PARTNER_BODY:
+            body = PARTNER_BODY[vibe]
+        c["top_classmate"] = _card("Your partner in crime", headline, body, sticker)
+    if "clique" in s:
+        headline, sticker = pick(CLIQUE)
+        c["clique"] = _card("Your clique", headline, CREW_BODY.get(s["clique"].get("vibe"), CREW_BODY["mystery"]), sticker)
     if "jargon" in s and s["jargon"].get("top"):
         phrase = s["jargon"]["top"][0]["phrase"]
         c["jargon"] = _card(
@@ -285,6 +321,8 @@ def fallback_copy(s: dict) -> dict:
         )
     if "partiful" in s:
         c["partiful"] = _card("Partiful, but make it data", *pick(PARTIFUL))
+    if "wacky_event" in s:
+        c["wacky_event"] = _card("Your wackiest event", *pick(WACKY), pick=s["wacky_event"]["candidates"][0])
     match = s.get("cohort") if s.get("cohort") in COHORT_MATCHES else "Oski"
     c["cohort"] = _card(
         "Cohort energy",

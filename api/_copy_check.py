@@ -4,9 +4,9 @@ import re
 from api._personas import PERSONAS
 
 CARD_IDS = ["cover", "class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-            "top_classmate", "jargon", "career_genre", "partiful", "cohort", "dlp", "share"]
+            "top_classmate", "clique", "jargon", "career_genre", "partiful", "wacky_event", "cohort", "dlp", "share"]
 STAT_CARDS = {"class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-              "top_classmate", "jargon", "career_genre", "partiful"}
+              "top_classmate", "clique", "jargon", "career_genre", "partiful", "wacky_event"}
 REQUIRED_CARDS = ("cover", "share")
 FIELDS = ("kicker", "headline", "body", "sticker")
 DLPS = ["Question the Status Quo", "Confidence Without Attitude", "Students Always", "Beyond Yourself"]
@@ -48,7 +48,11 @@ def name_candidates(titles) -> set[str]:
 # What the browser draws above each card's copy (public/js/cards.js#statFor). A headline that says the same thing again
 # reads as a stutter ("Sam / Sam"), so it counts as a problem and Claude retries.
 LABELS = {"class_hours": "hours in class", "coffee_chats": "meetings & coffee chats", "b2b_streak": "meetings back to back",
-          "partiful": "Partiful events on your calendar", "cohort": "cohort energy", "dlp": "your Defining Leadership Principle"}
+          "partiful": "Partiful events on your calendar", "cohort": "cohort energy", "dlp": "your Defining Leadership Principle",
+          "wacky_event": "your wackiest calendar event"}
+# Fields that hold a value chosen from the stats rather than written copy: the wacky event's pick is one of the user's own
+# (already scrubbed) calendar titles, so it may contain digits or a name; it is checked for membership instead.
+CHOSEN_FIELDS = {"pick"}
 
 
 def _norm(t) -> str:
@@ -67,6 +71,8 @@ def _shown_value(cid: str, card: dict, stats: dict):
         return card.get("principle")
     if cid == "cohort":
         return card.get("match")
+    if cid == "wacky_event":
+        return card.get("pick")
     return None
 
 
@@ -91,7 +97,7 @@ def card_problems(copy: dict, stats: dict) -> dict[str, list[str]]:
             if not isinstance(c.get(f), str):
                 add(cid, f"card {cid} missing field {f}")
         for f, v in c.items():
-            if not isinstance(v, str):
+            if not isinstance(v, str) or f in CHOSEN_FIELDS:
                 continue
             bare = PH_RE.sub(" ", v).replace("2026", " ")  # placeholders and the year aren't stats
             if DIGIT_RE.search(bare) or "%" in bare or "#" in bare:
@@ -116,6 +122,10 @@ def card_problems(copy: dict, stats: dict) -> dict[str, list[str]]:
         add("dlp", "dlp principle not one of the four DLPs")
     if "cohort" in copy and card("cohort").get("match") not in COHORT_MATCHES:
         add("cohort", "cohort match not one of Axe/Blue/Gold/Oski")
+    if "wacky_event" in copy:
+        candidates = (stats.get("wacky_event") or {}).get("candidates") or []
+        if card("wacky_event").get("pick") not in candidates:
+            add("wacky_event", "wacky_event pick is not one of the candidate titles")
     if "share" in copy and not isinstance(card("share").get("promotion"), str):
         add("share", "share card missing promotion")
     return out

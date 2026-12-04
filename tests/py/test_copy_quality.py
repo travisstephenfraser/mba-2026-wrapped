@@ -9,6 +9,7 @@ import pytest
 import api.index as idx
 from api._copy_check import validate_copy, COHORT_MATCHES
 from api._personas import PERSONAS
+from api._vibes import VIBES
 from api._templates import fallback_copy
 
 # What the browser draws above each card's copy: the big value and the small label (public/js/cards.js#statFor).
@@ -19,6 +20,7 @@ LABELS = {
     "partiful": "Partiful events on your calendar",
     "cohort": "cohort energy",
     "dlp": "your Defining Leadership Principle",
+    "wacky_event": "your wackiest calendar event",
 }
 
 
@@ -37,6 +39,8 @@ def shown_value(cid, s, card):
         return card.get("principle")
     if cid == "cohort":
         return card.get("match")
+    if cid == "wacky_event":
+        return card.get("pick")
     return None
 
 
@@ -59,7 +63,10 @@ def stat_variants():
             "busiest_week": {"hours": 40.5, "week_of": "2026-10-12"},
             "latest_night": {"end_local": "01:30", "date": "2026-03-04"},
             "b2b_streak": 3 + i % 6,
-            "top_classmate": {"shared_meetings": 4, "emails": 9 + i},
+            "top_classmate": {"shared_meetings": 4, "emails": 9 + i, "vibe": list(VIBES)[i % len(VIBES)],
+                              "also": [{"shared_meetings": 3, "emails": 2, "vibe": "coffee"}]},
+            "clique": {"size": 2 + i % 4, "gatherings": 3 + i, "vibe": list(VIBES)[(i + 3) % len(VIBES)]},
+            "wacky_event": {"candidates": ["Goat yoga 🐐", "Silent disco", "Polar plunge"]},
             "jargon": {"top": [{"phrase": phrase, "count": 7}], "scanned": 90},
             "career_genre": {
                 "genre": genre,

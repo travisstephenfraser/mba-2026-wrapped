@@ -7,11 +7,11 @@ export class DegenerateStatError extends Error {}
 // Lists, groups, and bots: keyword-led local parts, any hyphenated local part, any lists.* domain.
 export const LIST_RE = /^(no-?reply|mba|ewmba|ftmba|haas|announce|info|admin|students?|class|program|cohort|club|board|team|office|admissions|staff|council|events?|news|digest|career|calendar|bcourses|group)[\w.-]*@|-(list|all|students|class)@/i;
 const LIST_WORDS = /cohort|club|board|noreply|no-reply|bcourses|ftmba|ewmba|announce|digest|newsletter|admissions|council/i;
-const MAX_MEETING = 8;
+export const MAX_MEETING = 8;
 const MAX_RECIPIENTS = 20;
-const MIN_SCORE = 3;
+export const MIN_SCORE = 3;
 
-const others = (e) => (e.attendees || []).filter((a) => !a.self && !a.resource);
+export const others = (e) => (e.attendees || []).filter((a) => !a.self && !a.resource);
 const recipients = (m) => [...(m.to || []), ...(m.cc || [])].map((x) => x.toLowerCase());
 
 export function isListAddress(email) {
@@ -29,9 +29,14 @@ export function isSelfAlias(email, selfEmail, selfName) {
   return local.includes(last) && (local.startsWith(first[0]) || local.includes(first));
 }
 
-function firstNameFrom(displayName) {
+export function firstNameFrom(displayName) {
   const w = String(displayName || "").trim().split(/\s+/)[0];
   return w && /^[A-Za-zÀ-ÿ'’-]+$/.test(w) ? w.charAt(0).toUpperCase() + w.slice(1) : null;
+}
+
+// A classmate: a berkeley.edu person who isn't the user (or an alias) and isn't a list, group or bot.
+export function eligibleClassmate(email, selfEmail, selfName = "") {
+  return INTERNAL_RE.test(domainOf(email)) && !isSelfAlias(email, selfEmail.toLowerCase(), selfName) && !isListAddress(email);
 }
 
 // All eligible classmates, best first. topClassmate takes the head; the debug view shows the top 5.
@@ -44,7 +49,7 @@ export function classmateScores(events, sent, selfEmail, { selfName = "" } = {})
     if (!s.name && name) s.name = name;
     score.set(email, s);
   };
-  const eligible = (email) => INTERNAL_RE.test(domainOf(email)) && !isSelfAlias(email, me, selfName) && !isListAddress(email);
+  const eligible = (email) => eligibleClassmate(email, me, selfName);
 
   const seriesSeen = new Set(); // a weekly recurring 1:1 counts once per person, not every week
   for (const e of events) {
@@ -91,15 +96,29 @@ export function classmateCandidates(events, selfEmail, { selfName = "", limit = 
     .map((s) => s.email);
 }
 
-export function topClassmateByCounts(events, emailCounts, selfEmail, { selfName = "" } = {}) {
-  const pool = classmateScores(events, [], selfEmail, { selfName })
+function countsPool(events, emailCounts, selfEmail, selfName) {
+  return classmateScores(events, [], selfEmail, { selfName })
     .map((s) => ({ ...s, emails: emailCounts?.[s.email] || 0 }))
     .filter((s) => s.sharedMeetings >= 1 && s.emails >= 1)
     .sort((a, b) => (b.sharedMeetings + b.emails) - (a.sharedMeetings + a.emails) || a.email.localeCompare(b.email));
-  const best = pool[0];
+}
+
+export function topClassmateByCounts(events, emailCounts, selfEmail, { selfName = "" } = {}) {
+  const best = countsPool(events, emailCounts, selfEmail, selfName)[0];
   if (!best) throw new DegenerateStatError("no classmate with both shared meetings and emails");
   if (best.sharedMeetings + best.emails < MIN_SCORE) throw new DegenerateStatError(`top classmate score below ${MIN_SCORE}`);
   return best;
+}
+
+// Partners in crime, best first: everyone who clears the same bar as the top classmate (search path: both shared
+// meetings and emails). The top one is topClassmateByCounts's winner; the next ones are the runners-up on the card.
+export function partnersByCounts(events, emailCounts, selfEmail, { selfName = "" } = {}) {
+  return countsPool(events, emailCounts, selfEmail, selfName).filter((s) => s.sharedMeetings + s.emails >= MIN_SCORE);
+}
+
+// Reference path (every sent header read): the same ranking topClassmate uses.
+export function partners(events, sent, selfEmail, { selfName = "" } = {}) {
+  return classmateScores(events, sent, selfEmail, { selfName }).filter((s) => s.sharedMeetings + s.emails >= MIN_SCORE);
 }
 
 // External domains the user actually dealt with: attended small meetings and sent mail, once per event/message.

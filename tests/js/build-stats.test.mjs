@@ -108,3 +108,75 @@ test("an incomplete Gmail read drops email-based cards with an honest reason", (
   assert.deepEqual(r.dropped.find((d) => d.card === "top_classmate"), { card: "top_classmate", reason: "gmail_incomplete" });
   assert.equal(r.public.totals.sent_emails, null);
 });
+
+// Partners in crime, clique, wackiest event (synthetic names only).
+const people = ["ana.lee@berkeley.edu", "bo.kim@berkeley.edu", "cy.diaz@berkeley.edu"];
+const crewFixture = () => [
+  ...fixture(),
+  at("16", "18", 60, { summary: "Strategy project sync", attendees: people.map(who) }),
+  at("17", "18", 60, { summary: "Group project deck review", attendees: people.map(who) }),
+  at("18", "18", 60, { summary: "Project crunch", attendees: people.map(who) }),
+  at("19", "12", 30, { summary: "Coffee", attendees: [who("bo.kim@berkeley.edu")] }),
+  at("20", "19", 120, { summary: "Goat yoga 🐐", organizerSelf: true }),
+  at("21", "19", 120, { summary: "Murder mystery w/ Dana Park" }),
+];
+const crewSent = [...sent, ...people.flatMap((p) => [1, 2].map(() => ({ date: "2026-03-01T00:00:00Z", to: [p], cc: [] })))];
+
+test("partners in crime: the top one gets a meeting vibe and runners-up are named locally, never sent", () => {
+  const r = buildStats({ ...base, events: crewFixture(), sent: crewSent });
+  const t = r.public.top_classmate;
+  assert.equal(r.private.top_classmate, "Ana");
+  assert.equal(t.vibe, "group_project");
+  assert.equal(t.also.length, 2);
+  assert.ok(t.also.every((p) => typeof p.vibe === "string" && p.shared_meetings >= 1));
+  assert.deepEqual(r.private.also_partners, ["Bo", "Cy"]);
+  assert.equal(/Ana|Bo\b|Cy\b|lee|kim|diaz/i.test(JSON.stringify({ ...r.public, titles: [] })), false);
+});
+
+test("partners in crime on the search path take runners-up from the same both-signals pool", () => {
+  const gmail = { candidateEmails: { "ana.lee@berkeley.edu": 5, "bo.kim@berkeley.edu": 1, "cy.diaz@berkeley.edu": 0 },
+    phraseThreads: {}, sentThreadTotal: 0, sentTotal: 9, sample: [], failed: [] };
+  const r = buildStats({ ...base, events: crewFixture(), gmail });
+  assert.equal(r.private.top_classmate, "Ana");
+  assert.deepEqual(r.private.also_partners, ["Bo"], "Cy has no emails, so isn't a partner on the search path");
+  assert.equal(r.public.top_classmate.also.length, 1);
+});
+
+test("clique: counts and vibe go public, names stay private", () => {
+  const r = buildStats({ ...base, events: crewFixture(), sent: crewSent });
+  assert.deepEqual(r.public.clique, { size: 3, gatherings: 3, vibe: "group_project" });
+  assert.deepEqual(r.private.clique, ["Ana", "Bo", "Cy"]);
+});
+
+test("clique works without Gmail and drops with a reason when no group meets often", () => {
+  assert.ok(buildStats({ ...base, events: crewFixture(), sent: null }).public.clique);
+  const r = buildStats({ ...base, events: fixture(), sent });
+  assert.equal("clique" in r.public, false);
+  assert.ok(r.dropped.some((d) => d.card === "clique"));
+});
+
+test("wacky event is opt-in: off by default, nothing is shortlisted or sent", () => {
+  const r = buildStats({ ...base, events: crewFixture(), sent: crewSent });
+  assert.equal("wacky_event" in r.public, false);
+  assert.deepEqual(r.dropped.find((d) => d.card === "wacky_event"), { card: "wacky_event", reason: "not_opted_in" });
+});
+
+test("wacky event: a scrubbed shortlist goes public, with names stripped", () => {
+  const r = buildStats({ ...base, events: crewFixture(), sent: crewSent, includeWacky: true });
+  assert.deepEqual(r.public.wacky_event.candidates, ["Goat yoga 🐐", "Murder mystery"]);
+  assert.equal(JSON.stringify(r.public.wacky_event).includes("Dana"), false);
+  const none = buildStats({ ...base, events: fixture(), sent, includeWacky: true });
+  assert.equal("wacky_event" in none.public, false);
+  assert.ok(none.dropped.some((d) => d.card === "wacky_event"));
+});
+
+test("a runner-up partner needs at least two shared meetings, not just a meeting and a couple of emails", () => {
+  // Dee outranks Bo and Cy on emails but shares only one meeting; Ana stays the clear top classmate.
+  const gmail = { candidateEmails: { "ana.lee@berkeley.edu": 50, "bo.kim@berkeley.edu": 1, "cy.diaz@berkeley.edu": 1, "dee.ray@berkeley.edu": 20 },
+    phraseThreads: {}, sentThreadTotal: 0, sentTotal: 9, sample: [], failed: [] };
+  const events = [...crewFixture(), at("22", "12", 30, { summary: "Coffee", attendees: [who("dee.ray@berkeley.edu")] })];
+  const r = buildStats({ ...base, events, gmail });
+  assert.equal(r.private.top_classmate, "Ana");
+  assert.deepEqual(r.private.also_partners, ["Bo", "Cy"], "one shared meeting is not enough, however many emails");
+  assert.ok(r.public.top_classmate.also.every((p) => p.shared_meetings >= 2));
+});

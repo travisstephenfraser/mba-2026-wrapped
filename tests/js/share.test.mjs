@@ -53,3 +53,10 @@ test("the career tile names the persona", () => {
   const tiles = shareTiles({ career_genre: { genre: "garage_genius", share_pct: 51, runner_up: null } }, {}, null);
   assert.deepEqual([tiles[0].big, tiles[0].label], ["The Garage Genius", "CAREER PERSONA"]);
 });
+
+test("the clique tile appears only when names are opted in", () => {
+  const pub = { clique: { size: 2, gatherings: 5, vibe: "social" } };
+  const priv = { first_name: "Travis", clique: ["Ana", "Bo"] };
+  assert.equal(shareTiles(pub, priv, {}).some((t) => t.label === "YOUR CLIQUE"), false);
+  assert.ok(shareTiles(pub, priv, {}, { includeNames: true }).some((t) => t.big === "Ana & Bo" && t.label === "YOUR CLIQUE"));
+});

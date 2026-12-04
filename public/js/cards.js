@@ -1,13 +1,15 @@
 import { ARCHETYPES } from "./stats/archetype.js";
+import { VIBES } from "./stats/crew.js";
 // Card model + DOM render. Copy text arrives with placeholders; names fill in here, locally.
 export const CARD_ORDER = [
   "cover", "class_hours", "coffee_chats", "busiest_week", "latest_night", "b2b_streak",
-  "top_classmate", "jargon", "career_genre", "partiful", "cohort", "dlp", "share",
+  "top_classmate", "clique", "jargon", "career_genre", "partiful", "wacky_event", "cohort", "dlp", "share",
 ];
 
 const FIELD_WORDS = {
   class_hours: "CLASS", coffee_chats: "COFFEE", busiest_week: "GRIND", latest_night: "LATE",
-  b2b_streak: "BACK2BACK", top_classmate: "BESTIE", jargon: "SYNERGY", career_genre: "CAREER", partiful: "PARTY", cohort: "COHORT",
+  b2b_streak: "BACK2BACK", top_classmate: "BESTIE", clique: "SQUAD", jargon: "SYNERGY", career_genre: "CAREER", partiful: "PARTY",
+  wacky_event: "WILD", cohort: "COHORT",
   dlp: "DLP", share: "GO BEARS",
 };
 
@@ -25,6 +27,25 @@ export const clock = (hhmm) => {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+export const listJoin = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} & ${xs.at(-1)}`);
+const MAX_PICK = 60;
+const clip = (t) => (t.length > MAX_PICK ? `${t.slice(0, MAX_PICK - 1).trimEnd()}…` : t);
+
+// The partner card's small print: the vibe of your meetings, then the runners-up (names fill in here, locally).
+function partnerRoster(t, priv) {
+  const roster = [];
+  if (VIBES[t.vibe]) roster.push(`Your ${VIBES[t.vibe].partner}`);
+  (t.also || []).forEach((p, i) => {
+    const name = priv?.also_partners?.[i];
+    if (name && VIBES[p.vibe]) roster.push(`Also: ${name}, your ${VIBES[p.vibe].partner}`);
+  });
+  return roster;
+}
+
+function wackyPick(pub, copy) {
+  const candidates = pub.wacky_event.candidates;
+  return candidates.includes(copy?.wacky_event?.pick) ? copy.wacky_event.pick : candidates[0];
+}
 
 // Every number on a card comes from here (the stats), never from Claude's copy.
 export function statFor(id, pub, priv, copy) {
@@ -34,8 +55,21 @@ export function statFor(id, pub, priv, copy) {
     case "busiest_week": return { value: num(pub.busiest_week.hours), label: `hours, week of ${shortDate(pub.busiest_week.week_of)}` };
     case "latest_night": return { value: clock(pub.latest_night.end_local), label: `on ${shortDate(pub.latest_night.date)}` };
     case "b2b_streak": return { value: num(pub.b2b_streak), label: "meetings back to back" };
-    case "top_classmate": return { value: priv?.top_classmate || DEFAULTS.top_classmate,
-      label: `${num(pub.top_classmate.shared_meetings)} meetings · ${num(pub.top_classmate.emails)} emails` };
+    case "top_classmate": {
+      const t = pub.top_classmate;
+      const roster = partnerRoster(t, priv);
+      return { value: priv?.top_classmate || DEFAULTS.top_classmate, label: `${num(t.shared_meetings)} meetings · ${num(t.emails)} emails`,
+        ...(roster.length ? { roster } : {}) };
+    }
+    case "clique": {
+      const c = pub.clique;
+      const names = priv?.clique || [];
+      const unnamed = c.size - names.length;
+      const value = names.length ? (unnamed > 0 ? `${names.join(", ")} + ${num(unnamed)}` : listJoin(names)) : "Your crew";
+      return { value, label: `${num(c.gatherings)} get-togethers · ${num(c.size + 1)} of you`,
+        ...(VIBES[c.vibe] ? { roster: [`Your ${VIBES[c.vibe].crew}`] } : {}) };
+    }
+    case "wacky_event": return { value: `\u201c${clip(wackyPick(pub, copy))}\u201d`, label: "your wackiest calendar event" };
     case "jargon": return { value: `\u201c${pub.jargon.top[0].phrase}\u201d`, label: `${num(pub.jargon.top[0].count)} times` };
     case "career_genre": {
       const g = pub.career_genre;
@@ -65,9 +99,11 @@ const LOCAL = {
   latest_night: ["Still on the calendar at", "Your latest night", "Nothing good gets scheduled after midnight, and yet here we are.", "NIGHT OWL"],
   b2b_streak: ["Your longest streak", "No breaks were scheduled", "Water, snacks and bathroom breaks were all marked 'optional.'", "IRON BLADDER"],
   top_classmate: ["Your partner in crime", "Group project soulmates", "Shared invites, shared deadlines and probably a Google Doc with too many comments.", "PARTNER IN CRIME"],
+  clique: ["Your clique", "Same faces, every invite", "Where one of you went, the rest RSVP'd. The group chat, but on a calendar.", "SQUAD GOALS"],
   jargon: ["Your signature move", "Fluent in corporate", "Consultants everywhere salute you. LinkedIn has been notified.", "SYNERGY"],
   career_genre: ["Your career persona", "Where your year points", "Who you met and what you scheduled, run through a very scientific sorting hat.", "CAREER PERSONA"],
   partiful: ["Partiful, but make it data", "RSVP'd and calendar-blocked", "Your Google Calendar has seen things. Oski approves.", "PARTIFUL ANIMAL"],
+  wacky_event: ["Your wackiest event", "Your calendar's plot twist", "Somewhere between case prep and coffee chats, you said yes to this. No notes.", "MAIN CHARACTER"],
 };
 
 // Used when /api/copy can't be reached: the wrap still renders, numbers still come from statFor.
@@ -75,6 +111,7 @@ export function localCopy(pub) {
   const card = ([kicker, headline, body, sticker], extra = {}) => ({ kicker, headline, body, sticker, ...extra });
   const c = { cover: card(["Unofficially presenting", "{first_name}'s 2026 at Haas", "Tap through. We keep nothing.", "WRAPPED 2026"]) };
   for (const [id, t] of Object.entries(LOCAL)) if (pub[id] !== undefined) c[id] = card(t);
+  if (c.wacky_event) c.wacky_event.pick = pub.wacky_event.candidates[0];
   const match = ["Axe", "Blue", "Gold", "Oski"].includes(pub.cohort) ? pub.cohort : "Oski";
   c.cohort = card(["Cohort energy", `Spiritually, you're ${match}`, "The calendar has spoken.", "COHORT ENERGY"], { match });
   c.dlp = card(["Your Defining Leadership Principle", "Forever in the front row", "You showed up, took notes and asked the question everyone was thinking.", "YOUR DLP"], { principle: "Students Always" });
@@ -121,7 +158,13 @@ export function render(root, cards, priv, pub = {}, copy = {}) {
     if (stat) {
       const box = el("div", "stat");
       // Names, personas and phrases run long; numbers stay poster-sized.
-      box.append(el("span", stat.value.length > 9 ? "stat-value long" : "stat-value", stat.value), el("span", "stat-label", stat.label));
+      const size = stat.value.length > 24 ? "stat-value longer" : stat.value.length > 9 ? "stat-value long" : "stat-value";
+      box.append(el("span", size, stat.value), el("span", "stat-label", stat.label));
+      if (stat.roster) {
+        const list = el("ul", "roster");
+        for (const line of stat.roster) list.append(el("li", "", line));
+        box.append(list);
+      }
       sheet.append(box);
     }
     const headline = visibleHeadline(stat, fillPlaceholders(c.headline, priv));

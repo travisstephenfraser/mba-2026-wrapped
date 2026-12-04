@@ -173,7 +173,7 @@ test("GS6: buildStats uses search counts for jargon, classmate and sent total, a
   const r = buildStats({ events, gmail, selfEmail: ME, firstName: "T", tz: "America/Los_Angeles" });
   assert.equal(r.public.totals.sent_emails, 812);
   assert.deepEqual(r.public.jargon.top[0], { phrase: "circle back", count: 14 });
-  assert.deepEqual(r.public.top_classmate, { shared_meetings: 3, emails: 6 });
+  assert.deepEqual(r.public.top_classmate, { shared_meetings: 3, emails: 6, vibe: "recruiting", also: [] }); // shared "Case prep"s
   assert.equal(r.private.top_classmate, "Ana");
   assert.equal(r.public.career_genre.genre, "deck_doctor");
 });
