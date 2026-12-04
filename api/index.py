@@ -149,6 +149,12 @@ def copy():
             break
         problems = [p for ps in by_card.values() for p in ps]
         if not problems:
+            # A card Claude skipped would silently vanish from the deck; fill it from templates instead.
+            template = fallback_copy(stats)
+            missing = [cid for cid in template if cid not in candidate]
+            if missing:
+                _log("mixed", attempts, [f"missing card {cid}" for cid in missing], t0)
+                return jsonify(copy={**candidate, **{cid: template[cid] for cid in missing}}, source="mixed")
             _log("claude", attempts, [], t0)
             return jsonify(copy=candidate, source="claude")
         if monotonic() - t0 > RETRY_BUDGET_S:
