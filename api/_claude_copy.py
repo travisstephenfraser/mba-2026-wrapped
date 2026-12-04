@@ -27,7 +27,7 @@ number is displayed separately right above your text, so write around it ("That'
 - Names and companies only through these placeholders: {first_name}, {top_classmate}, {company_1}, {company_2}, {company_3}. \
 No other braces.
 - No email addresses.
-- Write a card only for the card ids in the schema.
+- Write exactly one card for each id the schema allows, and no others.
 - kicker: a short lead-in tag (under 8 words). headline: big and punchy (under 10 words). body: 1-2 sentences, 30 words at most (it has to fit on a phone). \
 sticker: 1-4 words, ALL CAPS.
 - The card's value (a name, a phrase, a persona, a principle, a cohort) and its label are already drawn big above your text. \
@@ -35,8 +35,8 @@ The headline must never just repeat them; write a line ABOUT the value instead (
 - Every body needs one concrete, tongue-in-cheek detail, not a generic line: a theme from their calendar titles, the runner-up \
 phrase in jargon.top, the runner_up persona as a secret side quest, a {company_1} placeholder, how late their latest night ran \
 (in words: "well past midnight", never a time), the month of their busiest week (never a date). Specific beats clever.
-- cohort.match: which cohort's energy the year matches (may differ from the student's own cohort, for the joke).
-- dlp.principle: the one Defining Leadership Principle the year most embodies; the body says why in one line.
+- cohort_match: which cohort's energy the year matches (may differ from the student's own cohort, for the joke).
+- dlp_principle: the one Defining Leadership Principle the year most embodies; the body says why in one line.
 - jargon (if present): business-speak phrases counted from their email subject lines and calendar titles; top[0] is their \
 signature phrase. Roast it lovingly (think consulting-speak bingo); quote the phrase, never invent others.
 - coffee_chats: every real meeting with other people (1:1s, coffee chats, team syncs, check-ins, interviews, coaching, office \
@@ -51,35 +51,47 @@ nod to "the rest of the crew" but never name or count them.
 - clique (if present): a small crew of classmates who kept turning up together in group meetings; their names are drawn on \
 the card. vibe says what those gatherings mostly were. Squad energy; never guess who they are.
 - wacky_event (if present): candidates is a shortlist of the user's own one-off calendar events whose titles sounded \
-wacky. Set pick to the single wackiest one, copied exactly; it is drawn big above your text. Roast it lovingly, like a \
+wacky. Set wacky_pick to the single wackiest one, copied exactly; it is drawn big above your text. Roast it lovingly, like a \
 friend who saw it on their calendar. Never imply anything embarrassing, risky or sensitive about it.
-- share.promotion: a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""
+- promotion (for the share card): a playful unofficial job title (e.g. "Chief Coffee-Chat Officer")."""
 SYSTEM = SYSTEM.replace("{personas}", "Personas: " + "; ".join(f"{k} = {v} ({MEANINGS[k]})" for k, v in PERSONAS.items()) + ".")
 SYSTEM = SYSTEM.replace("{vibes}", "; ".join(f"{k} = {v}" for k, v in VIBE_MEANINGS.items()))
 
 
-def _card_schema(extra=None):
-    props = {f: {"type": "string"} for f in ("kicker", "headline", "body", "sticker")}
-    props.update(extra or {})
+def copy_schema(stats: dict) -> dict:
+    """One array of identical card items plus a few top-level choices. Strict structured outputs compile the schema to
+    a grammar with a size limit, and one object per card hit it at 14 cards (every wrap fell back to templates,
+    2026-12-04). This shape stays the same size however many cards there are."""
+    ids = [cid for cid in CARD_IDS if cid not in STAT_CARDS or cid in stats]
+    text = lambda: {"type": "string"}
+    item = {"type": "object", "properties": {"id": {"type": "string", "enum": ids}, "kicker": text(), "headline": text(),
+                                             "body": text(), "sticker": text()},
+            "required": ["id", "kicker", "headline", "body", "sticker"], "additionalProperties": False}
+    props = {"cards": {"type": "array", "items": item},
+             "cohort_match": {"type": "string", "enum": COHORT_MATCHES},
+             "dlp_principle": {"type": "string", "enum": DLPS},
+             "promotion": text()}
+    if "wacky_event" in stats:
+        props["wacky_pick"] = {"type": "string", "enum": list(stats["wacky_event"]["candidates"])}
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
-def copy_schema(stats: dict) -> dict:
-    cards = {}
-    for cid in CARD_IDS:
-        if cid in STAT_CARDS and cid not in stats:
-            continue
-        extra = None
-        if cid == "dlp":
-            extra = {"principle": {"type": "string", "enum": DLPS}}
-        elif cid == "cohort":
-            extra = {"match": {"type": "string", "enum": COHORT_MATCHES}}
-        elif cid == "share":
-            extra = {"promotion": {"type": "string"}}
-        elif cid == "wacky_event":
-            extra = {"pick": {"type": "string", "enum": list(stats["wacky_event"]["candidates"])}}
-        cards[cid] = _card_schema(extra)
-    return {"type": "object", "properties": cards, "required": list(cards), "additionalProperties": False}
+# Where each top-level choice lands in the card format the rest of the server and the browser use.
+EXTRAS = {"cohort_match": ("cohort", "match"), "dlp_principle": ("dlp", "principle"), "promotion": ("share", "promotion"),
+          "wacky_pick": ("wacky_event", "pick")}
+
+
+def cards_to_copy(raw: dict) -> dict:
+    """{"cards": [{"id": ...}, ...], "cohort_match": ...} -> {"cover": {...}, "cohort": {..., "match": ...}}.
+    The first card for an id wins; a missing card is filled from templates by the endpoint."""
+    copy = {}
+    for c in raw.get("cards") or []:
+        if isinstance(c, dict) and isinstance(c.get("id"), str) and c["id"] not in copy:
+            copy[c["id"]] = {k: c.get(k) for k in ("kicker", "headline", "body", "sticker")}
+    for key, (cid, field) in EXTRAS.items():
+        if cid in copy and key in raw:
+            copy[cid][field] = raw[key]
+    return copy
 
 
 _client = None
@@ -108,4 +120,4 @@ def generate_copy(stats: dict, problems: list[str] | None = None) -> dict:
     if response.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"claude stop_reason={response.stop_reason}")
     text = next(b.text for b in response.content if b.type == "text")
-    return json.loads(text)
+    return cards_to_copy(json.loads(text))

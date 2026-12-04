@@ -105,10 +105,11 @@ def test_cards_without_stats_are_flagged():
 
 def test_schema_limits_the_pick_to_the_candidates_and_skips_absent_cards():
     schema = copy_schema(STATS)
-    assert schema["properties"]["wacky_event"]["properties"]["pick"]["enum"] == STATS["wacky_event"]["candidates"]
-    assert "clique" in schema["required"]
+    assert schema["properties"]["wacky_pick"]["enum"] == STATS["wacky_event"]["candidates"]
+    assert "clique" in schema["properties"]["cards"]["items"]["properties"]["id"]["enum"]
     bare = copy_schema({"totals": {}, "cohort": None, "titles": []})
-    assert "clique" not in bare["properties"] and "wacky_event" not in bare["properties"]
+    ids = bare["properties"]["cards"]["items"]["properties"]["id"]["enum"]
+    assert "clique" not in ids and "wacky_event" not in ids and "wacky_pick" not in bare["properties"]
 
 
 @pytest.mark.parametrize("vibe", list(VIBES))
