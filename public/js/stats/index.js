@@ -9,6 +9,12 @@ import { archetype } from "./archetype.js";
 import { EMAIL_RE, SENSITIVE, scrubTitle } from "./scrub.js";
 export { EMAIL_RE };
 const MAX_TITLES = 300;
+// The server rejects any string over 150 characters or a body over 64 KB, which would cost the whole deck its Claude
+// copy. Never send what it will reject (Codex review F8).
+export const MAX_TITLE_LEN = 150;
+const PAYLOAD_BUDGET = 56 * 1024;
+export const clip = (t, n = MAX_TITLE_LEN) => (t.length <= n ? t : `${t.slice(0, n - 1).trimEnd()}…`);
+const bytes = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
 
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 // Only first.last / first_last addresses yield a name; "jdoe" would show as "Jdoe", so it yields none.
@@ -50,7 +56,7 @@ export function cleanTitles(events) {
   const freq = new Map();
   for (const e of events) {
     if (!attending(e) || SENSITIVE.test(e.summary || "")) continue; // never send others' or unanswered titles
-    const t = scrubTitle(e.summary);
+    const t = clip(scrubTitle(e.summary));
     if (t) freq.set(t, (freq.get(t) || 0) + 1);
   }
   return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_TITLES).map(([t]) => t);
@@ -170,5 +176,8 @@ export function buildStats({ events, sent = null, gmail = null, selfEmail, first
   };
   pub.cohort = cohort;
   pub.titles = safe(() => cleanTitles(events), []);
+  // Least frequent titles go first if the payload would be too big for the server.
+  let over = bytes(pub) - PAYLOAD_BUDGET;
+  while (over > 0 && pub.titles.length) over -= bytes(pub.titles.pop()) + 1;
   return { public: pub, private: priv, dropped };
 }

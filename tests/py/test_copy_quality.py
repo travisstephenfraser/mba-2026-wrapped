@@ -172,3 +172,41 @@ def test_one_bad_card_falls_back_alone_and_claude_keeps_the_rest(
     log = capsys.readouterr().out
     assert '"source": "mixed"' in log and '"kinds": {"number_word": 1}' in log
     assert "seven" not in log
+
+
+@pytest.mark.parametrize("line", ["Nobody else's calendar has this.", "No one else in the class booked this.",
+                                  "You out-coffee'd everyone else.", "More coffee chats than anyone at Haas."])
+def test_copy_never_claims_a_comparison_the_app_cannot_make(line):
+    # The server sees one person's stats and nobody else's; "nobody else" is an invented claim.
+    s = next(stat_variants())
+    c = claude_like(s)
+    c["coffee_chats"]["body"] = line
+    assert any("compar" in p for p in validate_copy(c, s)), line
+
+
+@pytest.mark.parametrize("line", ["First in the class at coffee chats.", "Top of the cohort, obviously.",
+                                  "The best in the program at syncing.", "Number one among your classmates."])
+def test_f4_superlatives_over_other_people_are_comparisons_too(line):
+    s = next(stat_variants())
+    c = claude_like(s)
+    c["coffee_chats"]["body"] = line
+    assert any("compar" in p for p in validate_copy(c, s)), line
+
+
+@pytest.mark.parametrize("promo,ok", [("Chief Calendar Officer", True), ("VP of Circling Back", True),
+                                      ("Head of Coffee Chat Operations", True),
+                                      ("Lunch buddy of Priya forever and always", False), ("Legend", False)])
+def test_f4_the_promotion_on_the_share_image_must_be_job_title_shaped(promo, ok):
+    s = next(stat_variants())
+    c = claude_like(s)
+    c["share"]["promotion"] = promo
+    flagged = any("promotion" in p for p in validate_copy(c, s))
+    assert flagged != ok, promo
+
+
+def test_job_title_words_match_between_server_and_share_image():
+    import pathlib
+    from api._copy_check import JOB_TITLE
+    js = (pathlib.Path(__file__).resolve().parents[2] / "public/js/share.js").read_text()
+    words = lambda src: set(re.search(r"\\b\((.*?)\)\\b", src).group(1).split("|"))
+    assert words(js.split("const JOB_TITLE = /", 1)[1]) == words(JOB_TITLE.pattern)

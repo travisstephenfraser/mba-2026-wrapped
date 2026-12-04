@@ -81,3 +81,15 @@ test("party titles are fair game once the user opts in: drinking and risqué eve
   }
   assert.deepEqual(wackyCandidates([at("Kegger 🍺"), at("Priya's kegger")]), ["Kegger 🍺"], "names stay out either way");
 });
+
+// Escape 2026-12-04: "JOHNNYS BDAY POTLUCK | Partiful" reached a real wacky card. All caps with no apostrophe slipped
+// past the possessive check, and a birthday title qualified on other words.
+test("someone's event never makes the shortlist: birthdays, showers, farewells, any-case possessives", () => {
+  const titles = wackyCandidates(["JOHNNYS BDAY POTLUCK | Partiful", "JOHNNY'S POTLUCK!!", "johnny’s goat yoga", "B-day karaoke!!",
+    "Baby shower karaoke", "Bachelorette goat yoga", "Going away party 🎉", "Goat yoga 🐐"].map((t) => at(t)));
+  assert.deepEqual(titles, ["Goat yoga 🐐"]);
+});
+
+test("the Partiful suffix is dropped from the title shown on the card", () => {
+  assert.deepEqual(wackyCandidates([at("Murder mystery night | Partiful")]), ["Murder mystery night"]);
+});

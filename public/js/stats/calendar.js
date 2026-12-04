@@ -164,13 +164,28 @@ export function coffeeChats(events, tz) {
   return { count: hits.length, events: hits };
 }
 
+// An event that runs past Monday midnight (local) belongs to two weeks. Countable events are at most 4 h, so there is
+// at most one boundary; find its minute by binary search instead of formatting every minute.
+function splitAtWeek(e, tz) {
+  const a = Date.parse(e.start), b = Date.parse(e.end);
+  const first = weekKey(e.start, tz);
+  if (weekKey(new Date(b - 1).toISOString(), tz) === first) return [[first, e]];
+  let lo = a, hi = b - 1; // weekKey(lo) is first, weekKey(hi) is not
+  while (hi - lo > 60000) {
+    const mid = lo + Math.max(60000, Math.floor((hi - lo) / 120000) * 60000); // always moves: lo < mid < hi
+    if (weekKey(new Date(mid).toISOString(), tz) === first) lo = mid; else hi = mid;
+  }
+  const cut = new Date(Math.ceil(hi / 60000) * 60000).toISOString();
+  return [[first, { ...e, end: cut }], [weekKey(cut, tz), { ...e, start: cut }]];
+}
+
 export function busiestWeek(events, tz) {
   const weeks = new Map();
   for (const e of countable(events)) {
-    const l = local(e.start, tz);
-    const wk = mondayOf(l.date, l.weekday);
-    if (!weeks.has(wk)) weeks.set(wk, []);
-    weeks.get(wk).push(e);
+    for (const [wk, part] of splitAtWeek(e, tz)) {
+      if (!weeks.has(wk)) weeks.set(wk, []);
+      weeks.get(wk).push(part);
+    }
   }
   let best = null;
   for (const [weekOf, evs] of weeks) {

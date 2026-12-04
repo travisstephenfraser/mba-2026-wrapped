@@ -170,3 +170,29 @@ def test_persona_lists_match_between_browser_and_server():
     from api._personas import PERSONAS
     js = (pathlib.Path(__file__).resolve().parents[2] / "public/js/stats/archetype.js").read_text()
     assert dict(re.findall(r'^  (\w+): \{\n    name: "([^"]+)"', js, re.M)) == PERSONAS
+
+
+def test_f9_totals_must_be_known_numeric_fields(client, monkeypatch):
+    # Codex F9: totals was any dict, so a request could carry a huge string past every bound into the email regex.
+    monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: fallback_copy(s))
+    for bad in ({"events": "x" * 50000}, {"surprise": 1}, {"events": 1, "meeting_hours": [1]}):
+        assert post(client, {**STATS, "totals": bad}).status_code == 400, bad
+    assert post(client, {**STATS, "totals": {"events": 900, "meeting_hours": 610.5, "sent_emails": None}}).status_code == 200
+
+
+def test_f9_no_string_anywhere_in_the_body_is_longer_than_a_title(client, monkeypatch):
+    monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: fallback_copy(s))
+    long = "a" * 5000
+    assert post(client, {**STATS, "busiest_week": {"hours": 3, "week_of": long}}).status_code == 400
+
+
+def test_f2_an_instance_caps_claude_calls_across_all_ips(client, monkeypatch):
+    # Codex F2: limits were per IP only, so many IPs could spend the Claude key freely. Past the shared cap a
+    # request still gets a full deck, from templates, without calling Claude.
+    calls = []
+    monkeypatch.setattr(idx, "generate_copy", lambda s, problems=None: calls.append(1) or fallback_copy(s))
+    monkeypatch.setattr(idx, "GLOBAL_CLAUDE_LIMIT", 3)
+    idx._claude_calls.clear()
+    sources = [post(client, STATS, ip=f"10.9.0.{i}").get_json()["source"] for i in range(5)]
+    assert sources == ["claude"] * 3 + ["fallback"] * 2
+    assert len(calls) == 3
