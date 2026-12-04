@@ -65,3 +65,18 @@ test("wackyCandidates is deterministic and the same event copied onto two calend
   assert.deepEqual(wackyCandidates(events), wackyCandidates([...events].reverse()));
   assert.ok(wackyCandidates(events).includes("Llama trek"));
 });
+
+test("a title with someone's name in it never makes the shortlist: it would be shown big on a shareable card", () => {
+  const titles = wackyCandidates([at("Priya's goat yoga 🐐"), at("Sam & Ana karaoke!!"), at("Goat yoga 🐐")]);
+  assert.deepEqual(titles, ["Goat yoga 🐐"]);
+});
+
+test("birthdays don't score: they are almost always someone's", () => {
+  assert.ok(wackyScore("Birthday dinner") < wackyScore("Trivia dinner"));
+});
+
+test("drinking and risqué titles are never shortlisted, however wild", () => {
+  const titles = wackyCandidates(["Beer pong tournament!!", "Tequila goat yoga", "Burlesque show", "Bottomless brunch", "Kegger 🍺",
+    "Cuddle puddle", "Jell-o shots", "Flip cup finals", "Silent disco"].map((t) => at(t)));
+  assert.deepEqual(titles, ["Silent disco"]);
+});

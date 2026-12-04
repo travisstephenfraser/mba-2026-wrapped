@@ -67,8 +67,9 @@ export const partnerVibe = (events, email) => vibeOf(sharedMeetingTitles(events,
 export const MIN_GATHERINGS = 3;
 export const MAX_CLIQUE = 5; // classmates, not counting you
 
-// Group meetings (you plus at least two classmates, at most MAX_MEETING people), each counted once: one-offs by
-// start and title, a recurring series once in all, and the same event copied onto two calendars once.
+// Group meetings (you plus at least two classmates, at most MAX_MEETING people). Every meeting counts, including each
+// week of a series: a core team that meets weekly is exactly the clique this card is for. Keyed by iCalUID + start, so
+// the same meeting copied onto two calendars counts once and two groups' same-titled series stay apart.
 function gatherings(events, selfEmail, selfName) {
   const out = new Map();
   const names = new Map();
@@ -82,7 +83,7 @@ function gatherings(events, selfEmail, selfName) {
       if (!names.get(email)) names.set(email, firstNameFrom(a.name));
     }
     if (crew.size < 2) continue;
-    const key = e.recurring ? `r|${norm(e.summary)}` : `${e.start}|${norm(e.summary)}`;
+    const key = `${e.iCalUID || norm(e.summary)}|${e.start}`;
     if (!out.has(key)) out.set(key, { title: e.summary, crew });
   }
   return { list: [...out.values()], names };

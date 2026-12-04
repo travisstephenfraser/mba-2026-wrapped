@@ -97,13 +97,14 @@ export function buildStats({ events, sent = null, gmail = null, selfEmail, first
   // Partners in crime: the top classmate plus up to two runners-up who clear the same bar, each with the vibe of the
   // meetings you shared. Vibes and counts go public; names stay here. A runner-up with no usable name is skipped.
   const MAX_ALSO = 2;
+  const MIN_ALSO_MEETINGS = 2; // a meeting and a couple of emails isn't a partner in crime
   const classmate = (t, pool) => {
     priv.top_classmate = t.name || nameFromEmail(t.email);
     const also = [];
     priv.also_partners = [];
     for (const p of safe(pool, [])) {
       const name = p.name || nameFromEmail(p.email);
-      if (p.email === t.email || !name || also.length >= MAX_ALSO) continue;
+      if (p.email === t.email || !name || p.sharedMeetings < MIN_ALSO_MEETINGS || also.length >= MAX_ALSO) continue;
       also.push({ shared_meetings: p.sharedMeetings, emails: p.emails, vibe: safe(() => partnerVibe(events, p.email), "mystery") });
       priv.also_partners.push(name);
     }

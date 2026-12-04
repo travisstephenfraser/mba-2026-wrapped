@@ -163,3 +163,14 @@ test("wacky event: a scrubbed shortlist goes public, with names stripped", () =>
   assert.equal("wacky_event" in none.public, false);
   assert.ok(none.dropped.some((d) => d.card === "wacky_event"));
 });
+
+test("a runner-up partner needs at least two shared meetings, not just a meeting and a couple of emails", () => {
+  // Dee outranks Bo and Cy on emails but shares only one meeting; Ana stays the clear top classmate.
+  const gmail = { candidateEmails: { "ana.lee@berkeley.edu": 50, "bo.kim@berkeley.edu": 1, "cy.diaz@berkeley.edu": 1, "dee.ray@berkeley.edu": 20 },
+    phraseThreads: {}, sentThreadTotal: 0, sentTotal: 9, sample: [], failed: [] };
+  const events = [...crewFixture(), at("22", "12", 30, { summary: "Coffee", attendees: [who("dee.ray@berkeley.edu")] })];
+  const r = buildStats({ ...base, events, gmail });
+  assert.equal(r.private.top_classmate, "Ana");
+  assert.deepEqual(r.private.also_partners, ["Bo", "Cy"], "one shared meeting is not enough, however many emails");
+  assert.ok(r.public.top_classmate.also.every((p) => p.shared_meetings >= 2));
+});

@@ -158,7 +158,7 @@ export function renderDebug(root, report, onContinue) {
   }
   wrap.append(el("h2", "Top classmate candidates"),
     table(["email", "small meetings", "emails", "meeting vibe"], report.candidates.map((c) => [c.email, c.sharedMeetings, c.emails, c.vibe])));
-  wrap.append(el("h2", "Clique (group meetings, a series counts once)"), report.clique.error
+  wrap.append(el("h2", "Clique (group meetings; every week of a series counts)"), report.clique.error
     ? el("p", `dropped (${report.clique.error})`)
     : table(["members", "gatherings", "vibe"], [[report.clique.members.join(", "), report.clique.gatherings, report.clique.vibe]]));
   wrap.append(el("h2", "Wackiest-event shortlist (top five go to Claude to pick from)"),

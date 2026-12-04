@@ -94,15 +94,29 @@ test("clique throws below three gatherings, and ignores lists, outsiders, big ev
   assert.throws(() => clique(events, ME), DegenerateStatError);
 });
 
-test("clique counts a recurring series once and keeps display names", () => {
+// A real series: every instance shares one iCalUID, one week apart.
+const weekly = (summary, attendees, weeks, uid) => Array.from({ length: weeks }, (_, i) => ({
+  ...ev({ start: `2026-05-${String(4 + 7 * i).padStart(2, "0")}T09:00:00-07:00`, end: `2026-05-${String(4 + 7 * i).padStart(2, "0")}T10:00:00-07:00`,
+    summary, recurring: true, attendees }), iCalUID: uid }));
+
+test("clique counts every meeting of a weekly series, so a standing core team is found, and keeps display names", () => {
   const named = crew.map((email, i) => ({ ...who(email), name: ["Ana Lee", "Bo", "cy"][i] }));
-  const series = [1, 2, 3, 4].map(() => ev({ start: "2026-05-04T09:00:00-07:00", end: "2026-05-04T10:00:00-07:00", summary: "Weekly team",
-    recurring: true, attendees: named }));
-  assert.throws(() => clique(series, ME), DegenerateStatError);
-  const events = [...series, meet("Ski trip planning", crew), meet("Ski trip", crew)];
-  const c = clique(events, ME);
-  assert.equal(c.gatherings, 3);
+  const c = clique(weekly("Core team", named, 4, "core-series"), ME);
+  assert.equal(c.gatherings, 4);
   assert.deepEqual(c.members.map((m) => m.name), ["Ana", "Bo", "Cy"]);
+});
+
+test("clique counts the same meeting copied onto two calendars once", () => {
+  const series = weekly("Core team", crew.map(who), 3, "core-series");
+  assert.equal(clique([...series, ...series.map((e) => ({ ...e, id: `${e.id}-copy` }))], ME).gatherings, 3);
+});
+
+test("clique keeps two different groups' same-titled series apart", () => {
+  const a = weekly("Team sync", ["ana@berkeley.edu", "bo@berkeley.edu"].map(who), 3, "series-a");
+  const b = weekly("Team sync", ["zed@berkeley.edu", "yan@berkeley.edu"].map(who), 3, "series-b");
+  const c = clique([...a, ...b], ME); // merged by title, they'd be one gathering and no clique at all
+  assert.equal(c.gatherings, 3);
+  assert.deepEqual(c.members.map((m) => m.email), ["ana@berkeley.edu", "bo@berkeley.edu"]);
 });
 
 test("clique is deterministic when pairs tie", () => {
