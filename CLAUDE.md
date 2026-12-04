@@ -52,7 +52,7 @@ Env vars live on Vercel production only. Changing one requires a redeploy. Pipe 
    - Calls Claude through `api/_claude_copy.py` (`claude-sonnet-5-5`, effort medium, JSON-schema structured output, `fallbacks="default"`, 20 s timeout, 1 SDK retry).
    - Validates with `api/_copy_check.py`, retries once with the problems listed if time allows, then falls back to `api/_templates.py`.
    - Logs one content-free JSON line per request (`source`, attempts, problems, seconds).
-6. `public/js/copy.js#getCopy`: any failure (non-200, bad JSON, 30 s timeout) falls back to `cards.js#localCopy`, so a finished scan is never lost.
+6. `public/js/copy.js#getCopy`: any failure (non-200, bad JSON, 45 s timeout) falls back to `cards.js#localCopy`, so a finished scan is never lost.
 7. `public/js/cards.js` renders the deck. `public/js/share.js` draws the 1080×1920 PNG on a canvas. `public/js/progress.js` is the loading screen with the ETA.
 
 ### Invariants that are easy to break
