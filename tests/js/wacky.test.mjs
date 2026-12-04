@@ -75,8 +75,9 @@ test("birthdays don't score: they are almost always someone's", () => {
   assert.ok(wackyScore("Birthday dinner") < wackyScore("Trivia dinner"));
 });
 
-test("drinking and risqué titles are never shortlisted, however wild", () => {
-  const titles = wackyCandidates(["Beer pong tournament!!", "Tequila goat yoga", "Burlesque show", "Bottomless brunch", "Kegger 🍺",
-    "Cuddle puddle", "Jell-o shots", "Flip cup finals", "Silent disco"].map((t) => at(t)));
-  assert.deepEqual(titles, ["Silent disco"]);
+test("party titles are fair game once the user opts in: drinking and risqué events score as wild", () => {
+  for (const t of ["Beer pong tournament", "Kegger", "Burlesque show", "Bottomless brunch", "Flip cup finals"]) {
+    assert.ok(wackyScore(t) >= 3, t);
+  }
+  assert.deepEqual(wackyCandidates([at("Kegger 🍺"), at("Priya's kegger")]), ["Kegger 🍺"], "names stay out either way");
 });

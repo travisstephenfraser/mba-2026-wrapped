@@ -58,7 +58,8 @@ export function cleanTitles(events) {
 
 // Mail comes one of two ways. `gmail` (search path): signals from fetchGmailSignals, counts by search plus a recent
 // header sample. `sent` (reference path): every sent message's headers, used by ?debug=1 to check the search path.
-export function buildStats({ events, sent = null, gmail = null, selfEmail, firstName, selfName = "", tz, cohort = null, sentIncomplete = false }) {
+export function buildStats({ events, sent = null, gmail = null, selfEmail, firstName, selfName = "", tz, cohort = null, sentIncomplete = false,
+  includeWacky = false }) {
   const gmailReason = sentIncomplete ? "gmail_incomplete" : "gmail_not_granted";
   if (sentIncomplete) { sent = null; gmail = null; } // undercounted mail would make email-based cards quietly wrong
   const failed = new Set(gmail?.failed || []);
@@ -155,7 +156,9 @@ export function buildStats({ events, sent = null, gmail = null, selfEmail, first
     return p.events > 0 ? p : null;
   });
 
-  attempt("wacky_event", () => {
+  // Opt-in (onboarding, off by default): it can surface party titles. Off means nothing is shortlisted or sent.
+  if (!includeWacky) dropped.push({ card: "wacky_event", reason: "not_opted_in" });
+  else attempt("wacky_event", () => {
     const candidates = wackyCandidates(events);
     return candidates.length ? { candidates } : null;
   });

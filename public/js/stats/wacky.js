@@ -5,15 +5,15 @@ import { attending } from "./calendar.js";
 import { SENSITIVE, scrubTitle } from "./scrub.js";
 
 // Unmistakably wacky (+4 each) and merely fun (+2 each). Distinct matches add up: "Pajama karaoke" beats "Karaoke".
-const WILD = /goat yoga|murder mystery|escape room|axe[- ]?throw|silent disco|polar plunge|s[ée]ance|drag (show|brunch|queen|bingo)|foam party|\btoga\b|pie[- ]eating|eating contest|hot dog|\bsumo\b|bouncy (castle|house)|ball pit|pillow fight|llamas?|alpacas?|pupp(y|ies)|kittens?|\bgoats?\b|petting zoo|ghost tour|haunted|tarot|psychic|astrology|sound bath|onesie|pajama|pyjama|ugly sweater|white elephant|lip[- ]?sync|dance[- ]?off|talent show|\broast\b|trapeze|circus|clown|rodeo|mechanical bull|cowboy|pirate|zombie|vampire|costume|halloween|karaoke|\brave\b|\bcult\b|ritual|unhinged|feral|chaos|chaotic|goblin|gremlin|wacky|\bweird\b|yacht|paintball|laser tag|go[- ]?karts?|slip ?n ?slide|water balloon|\bnerf\b|tie[- ]?dye|friendship bracelet|crystals?|manifest/gi;
+const WILD = /goat yoga|murder mystery|escape room|axe[- ]?throw|silent disco|polar plunge|s[ée]ance|drag (show|brunch|queen|bingo)|foam party|\btoga\b|pie[- ]eating|eating contest|hot dog|\bsumo\b|bouncy (castle|house)|ball pit|pillow fight|llamas?|alpacas?|pupp(y|ies)|kittens?|\bgoats?\b|petting zoo|ghost tour|haunted|tarot|psychic|astrology|sound bath|onesie|pajama|pyjama|ugly sweater|white elephant|lip[- ]?sync|dance[- ]?off|talent show|\broast\b|trapeze|circus|clown|rodeo|mechanical bull|cowboy|pirate|zombie|vampire|costume|halloween|karaoke|beer pong|flip cup|kegger|bottomless|tequila|jell-?o shots?|burlesque|cuddle|\brave\b|\bcult\b|ritual|unhinged|feral|chaos|chaotic|goblin|gremlin|wacky|\bweird\b|yacht|paintball|laser tag|go[- ]?karts?|slip ?n ?slide|water balloon|\bnerf\b|tie[- ]?dye|friendship bracelet|crystals?|manifest/gi;
 const MILD = /trivia|bingo|bowling|mini[- ]?golf|ice skat|roller|\bdisco\b|\bglow\b|\bneon\b|theme[d]? party|\bprom\b|\bformal\b|\bgala\b|casino|poker|game night|board games?|wine tasting|mimosa|brunch|tailgate|\bbbq\b|barbecue|potluck|cook[- ]?off|bake[- ]?off|\bchili\b|\bwings\b|\btaco|pizza party|ice cream|\bboba\b|camping|\bhike\b|\bski\b|snowboard|\bsurf|kayak|rafting|hot springs|sauna|\bspa\b|improv|comedy|open mic|\bsalsa\b|line danc|square danc|ballet|concert|festival|pumpkin|corn maze|gingerbread|secret santa|party|fiesta|\bluau\b|\btiki\b|bonfire|s'?mores|picnic|\bbeach\b|\bboat\b|\btrek\b|retreat/gi;
 // Ordinary business: a karaoke *prep meeting* is still a meeting.
 const BORING = /\b(meeting|sync|1:1|office hours?|interview|lecture|class|section|seminar|call|review|prep|ooo|out of office|hold|block(?! party)|focus|commute|flight|deadline|due|stand-?up|check[- ]?in|info session|webinar|recruit(ing)?|career|coffee chat|advising|coaching|exam|midterm|quiz|homework|pset|gbm|orientation|training|onboarding|planning)\b/i;
-// The pick is drawn big on a card people screenshot, so some titles never make the shortlist, however wild:
-// someone else's name ("Priya's goat yoga", "Sam & Ana karaoke"; the scrubber only strips names after "w/"), and
-// drinking or risqué events. Birthdays aren't scored at all: they're almost always someone's.
+// The pick is drawn big on a card people screenshot, so a title with someone else's name never makes the shortlist
+// ("Priya's goat yoga", "Sam & Ana karaoke"; the scrubber only strips names after "w/"): the user can opt in for
+// themselves, not for the classmate. Party titles (beer pong, burlesque) are fine because the whole card is opt-in
+// (onboarding, off by default). Birthdays aren't scored at all: they're almost always someone's.
 const NAMED = /\p{Lu}\p{Ll}+['’]s\b|\p{Lu}\p{Ll}+\s*(?:&|\+|<>|\/|\bx\b|\band\b)\s*\p{Lu}\p{Ll}+/u;
-const NOT_SHAREABLE = /beer pong|flip cup|\bkeg(ger)?s?\b|bottomless|tequila|\bshots?\b|jell-?o|burlesque|cuddle|\bstrip\b|booze|drunk|wasted|hangover|bar crawl|pub crawl|\bweed\b|\b420\b/i;
 const COURSE_CODE = /\b[A-Z]{2,8} ?\d{1,3}[A-Z]{0,2}\b/; // MBA 205, UGBA 10 (case-sensitive)
 const EMOJI = /\p{Extended_Pictographic}/gu;
 export const MIN_WACKY = 3;
@@ -41,7 +41,7 @@ export function wackyCandidates(events, { limit = MAX_CANDIDATES } = {}) {
   for (const e of events) {
     if (!attending(e) || e.recurring || SENSITIVE.test(e.summary || "")) continue;
     const t = scrubTitle(e.summary).replace(/\s*\b(w\/|with)$/i, "").trim(); // "Karaoke w/" reads as "Karaoke"
-    if (!t || NAMED.test(t) || NOT_SHAREABLE.test(t)) continue;
+    if (!t || NAMED.test(t)) continue;
     const k = `${e.start}|${e.end}|${t.toLowerCase()}`;
     if (seen.has(k)) continue;
     seen.add(k);

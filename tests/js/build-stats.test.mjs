@@ -155,11 +155,17 @@ test("clique works without Gmail and drops with a reason when no group meets oft
   assert.ok(r.dropped.some((d) => d.card === "clique"));
 });
 
-test("wacky event: a scrubbed shortlist goes public, with names stripped", () => {
+test("wacky event is opt-in: off by default, nothing is shortlisted or sent", () => {
   const r = buildStats({ ...base, events: crewFixture(), sent: crewSent });
+  assert.equal("wacky_event" in r.public, false);
+  assert.deepEqual(r.dropped.find((d) => d.card === "wacky_event"), { card: "wacky_event", reason: "not_opted_in" });
+});
+
+test("wacky event: a scrubbed shortlist goes public, with names stripped", () => {
+  const r = buildStats({ ...base, events: crewFixture(), sent: crewSent, includeWacky: true });
   assert.deepEqual(r.public.wacky_event.candidates, ["Goat yoga 🐐", "Murder mystery"]);
   assert.equal(JSON.stringify(r.public.wacky_event).includes("Dana"), false);
-  const none = buildStats({ ...base, events: fixture(), sent });
+  const none = buildStats({ ...base, events: fixture(), sent, includeWacky: true });
   assert.equal("wacky_event" in none.public, false);
   assert.ok(none.dropped.some((d) => d.card === "wacky_event"));
 });
