@@ -60,3 +60,9 @@ test("the clique tile appears only when names are opted in", () => {
   assert.equal(shareTiles(pub, priv, {}).some((t) => t.label === "YOUR CLIQUE"), false);
   assert.ok(shareTiles(pub, priv, {}, { includeNames: true }).some((t) => t.big === "Ana & Bo" && t.label === "YOUR CLIQUE"));
 });
+
+test("F4: a promotion that isn't job-title shaped never reaches the share image", () => {
+  const tiles = (promotion) => shareTiles({}, {}, { share: { promotion } }).map((t) => t.big);
+  assert.deepEqual(tiles("Chief Calendar Officer"), ["Chief Calendar Officer"]);
+  assert.deepEqual(tiles("Lunch buddy of Priya forever and always"), []);
+});

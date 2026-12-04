@@ -22,12 +22,19 @@ export function isGmailIncomplete(diag) {
   return !!diag?.listed && diag.failed / diag.listed >= INCOMPLETE_SHARE;
 }
 
-async function getJSON(url, token, { fetchImpl, sleep, diag, random = Math.random }) {
+const REQUEST_TIMEOUT_MS = 30000;
+
+async function getJSON(url, token, { fetchImpl, sleep, diag, random = Math.random, requestTimeoutMs = REQUEST_TIMEOUT_MS }) {
   const backoff = (attempt) => sleep(Math.round(1000 * 2 ** attempt * (0.75 + 0.5 * random()))); // jitter: no lockstep
   for (let attempt = 0; ; attempt++) {
     let r;
+    let body;
+    // A deadline per attempt: a request a sleeping phone left hanging is abandoned and retried, never waited on forever.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), requestTimeoutMs);
     try {
-      r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+      r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` }, signal: ctl.signal });
+      if (r.ok) body = await r.json(); // the body can fail mid-download too (a phone waking up)
     } catch (err) {
       // No response at all: phones kill in-flight requests when the screen locks, and the network takes a
       // moment to return on wake. Retried on the same budget so a nap costs time, never data.
@@ -38,8 +45,10 @@ async function getJSON(url, token, { fetchImpl, sleep, diag, random = Math.rando
       }
       await backoff(attempt);
       continue;
+    } finally {
+      clearTimeout(timer);
     }
-    if (r.ok) return r.json();
+    if (r.ok) return body;
     let reason = "";
     let message = "";
     try {
@@ -92,11 +101,18 @@ export function mapEvent(item) {
   };
 }
 
-export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep } = {}) {
-  const opts = { fetchImpl, sleep };
-  const list = await getJSON(`${CAL}/users/me/calendarList?maxResults=250`, token, opts);
-  const cals = (list.items || []).filter((c) => c.selected === true && !SKIP_CAL.test(c.id));
-  const tz = (list.items || []).find((c) => c.primary)?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+export async function fetchCalendarEvents(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep,
+  requestTimeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+  const opts = { fetchImpl, sleep, requestTimeoutMs };
+  const items = [];
+  let listToken = "";
+  do { // every page: a calendar on page two would otherwise be silently skipped
+    const page = await getJSON(`${CAL}/users/me/calendarList?maxResults=250${listToken ? `&pageToken=${encodeURIComponent(listToken)}` : ""}`, token, opts);
+    items.push(...(page.items || []));
+    listToken = page.nextPageToken || "";
+  } while (listToken);
+  const cals = items.filter((c) => c.selected === true && !SKIP_CAL.test(c.id));
+  const tz = items.find((c) => c.primary)?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const timeMin = "2025-12-31T00:00:00Z"; // padded; filtered to local 2026 below
   const timeMax = new Date().toISOString();
   const seen = new Map();
@@ -129,14 +145,15 @@ const header = (headers, name) => headers.find((h) => h.name.toLowerCase() === n
 const emails = (s) => (s.match(EMAIL_G) || []).map((x) => x.toLowerCase());
 
 export const SENT_Q = "in:sent after:2026/01/01";
-const META = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject";
+// fields=payload/headers: without a mask Gmail also returns the snippet (body text) of every message.
+const META = "format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject&fields=payload/headers";
 
 // Every id matching q, newest first (Gmail lists in reverse date order). 500 per call.
 async function listAll(kind, q, token, opts) {
   const ids = [];
   let pageToken = "";
   do {
-    const p = new URLSearchParams({ q, maxResults: "500" });
+    const p = new URLSearchParams({ q, maxResults: "500", fields: `${kind}/id,nextPageToken` }); // ids only: no snippets
     if (pageToken) p.set("pageToken", pageToken);
     const page = await getJSON(`${GMAIL}/${kind}?${p}`, token, opts);
     for (const m of page[kind] || []) ids.push(m.id);
@@ -181,9 +198,9 @@ const readHeaderTask = (id, token, opts, out, diag) => async () => {
 // Full read of every sent message's headers. The reference method: ?debug=1 compares the search path against it.
 // `diag` (optional) is filled with what actually happened so a partial read can never pass as complete.
 export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl = fetch, sleep = defaultSleep, diag = {},
-  minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random } = {}) {
+  minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random , requestTimeoutMs = REQUEST_TIMEOUT_MS} = {}) {
   Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {} });
-  const opts = { fetchImpl, sleep, diag, random };
+  const opts = { fetchImpl, sleep, diag, random, requestTimeoutMs };
   const ids = await listAll("messages", SENT_Q, token, opts);
   diag.listed = ids.length;
   const out = [];
@@ -200,9 +217,9 @@ export async function fetchSentHeaders(token, { onProgress = () => {}, fetchImpl
 // read, for the career persona. ~40 calls + 500 reads instead of reading every sent message.
 // `failed` names any part that could not be measured, so its card drops instead of showing an undercount.
 export async function fetchGmailSignals(token, { candidates = [], sampleSize = 500, phrases = PHRASES, onProgress = () => {},
-  fetchImpl = fetch, sleep = defaultSleep, diag = {}, minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random } = {}) {
+  fetchImpl = fetch, sleep = defaultSleep, diag = {}, minIntervalMs = MIN_INTERVAL_MS, now = Date.now, random = Math.random , requestTimeoutMs = REQUEST_TIMEOUT_MS} = {}) {
   Object.assign(diag, { listed: 0, read: 0, failed: 0, retries: 0, statuses: {}, reasons: {}, searches: 0, searchFailed: 0 });
-  const opts = { fetchImpl, sleep, diag, random };
+  const opts = { fetchImpl, sleep, diag, random, requestTimeoutMs };
   const ids = await listAll("messages", SENT_Q, token, opts);
   const threads = await listAll("threads", SENT_Q, token, opts);
   const sampleIds = ids.slice(0, sampleSize);

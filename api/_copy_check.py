@@ -48,7 +48,14 @@ def name_candidates(titles) -> set[str]:
 # The server sees one person's stats and nobody else's, so any comparison with other people is invented
 # ("Nobody else's calendar has this", 2026-12-04).
 COMPARISON = re.compile(r"\b(nobody|no one|no-one|noone) else\b|\b(everyone|everybody) else\b|"
-                        r"\bthan (anyone|anybody|everyone|everybody|most people|most of)\b|\brest of (the|your) (class|cohort)\b", re.I)
+                        r"\bthan (anyone|anybody|everyone|everybody|most people|most of)\b|\brest of (the|your) (class|cohort)\b|"
+                        r"\b(first|top|best|number one|no\. ?1|only one|most \w+)\s+(in|of|at|among)\s+(the|your|all|our)?\s*"
+                        r"(class|cohort|program|school|haas|classmates|mbas?|everyone)\b", re.I)
+# The promotion goes on the share image by default, so it must look like a playful job title and nothing else
+# (Codex review F4). Mirrored in public/js/share.js.
+JOB_TITLE = re.compile(r"\b(chief|officer|vp|vice president|head|director|lead|manager|president|captain|czar|guru|"
+                       r"wizard|ninja|champion|commissioner|ambassador|minister|dean|chair|principal|partner|ceo|coo|cfo|"
+                       r"cto|cmo|founder|executive|strategist|architect|specialist|curator|whisperer|overlord|maestro)\b", re.I)
 
 # What the browser draws above each card's copy (public/js/cards.js#statFor). A headline that says the same thing again
 # reads as a stutter ("Sam / Sam"), so it counts as a problem and Claude retries.
@@ -135,6 +142,10 @@ def card_problems(copy: dict, stats: dict) -> dict[str, list[str]]:
             add("wacky_event", "wacky_event pick is not one of the candidate titles")
     if "share" in copy and not isinstance(card("share").get("promotion"), str):
         add("share", "share card missing promotion")
+    elif "share" in copy:
+        promo = card("share")["promotion"]
+        if len(promo) > 40 or len(promo.split()) > 6 or not JOB_TITLE.search(promo):
+            add("share", "share promotion must be a short playful job title (like 'Chief Coffee-Chat Officer'), max six words")
     return out
 
 
@@ -145,7 +156,7 @@ def validate_copy(copy: dict, stats: dict) -> list[str]:
 def problem_kind(p: str) -> str:
     """Content-free category for logs."""
     for key, kind in (("digit", "digit"), ("number word", "number_word"), ("person's name", "name"), ("placeholder", "placeholder"),
-                      ("email", "email"), ("repeats", "repeat"), ("comparison", "comparison")):
+                      ("email", "email"), ("repeats", "repeat"), ("comparison", "comparison"), ("promotion", "promotion"), ("budget", "budget")):
         if key in p:
             return kind
     return "structure"

@@ -11,8 +11,14 @@ SECRETS='(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|npm_[A-Za-z0-9
 PARTIFUL='partiful\.com/e/[A-Za-z0-9]{10,}'   # real invite links identify private events; tests use EXAMPLE ids
 FORBIDDEN='(^|/)\.env$|(^|/)\.env\.|(^|/)feed/|(^|/)\.superpowers/|\.(ics|mbox|eml|har|mov|mp4|webm|sqlite|sqlite3|db|pem|key|p12)$|client_secret.*\.json$|credentials.*\.json$|token[^/]*\.json$'
 
-# run a grep; status 0 = matches (returned), 1 = none, >1 = error -> fail closed
-g() { local out; out=$("$@"); local st=$?; if [ $st -gt 1 ]; then report "scan error ($st) running: $*"; fi; printf '%s' "$out"; }
+# run a grep; status 0 = matches (returned), 1 = none, >1 = error -> fail closed.
+# g() runs inside $(...), a subshell, so it can't set $fail; it records errors in a marker file instead, and prints the
+# diagnostic to stderr so it is never mistaken for a match (Codex review F7).
+ERRFLAG=$(mktemp) || { echo "::error::mktemp failed"; exit 1; }
+trap 'rm -f "$ERRFLAG"' EXIT
+g() { local out; out=$("$@"); local st=$?
+  if [ $st -gt 1 ]; then printf '::error::scan error (%s) running: %s\n' "$st" "$*" >&2; echo "$st" >> "$ERRFLAG"; fi
+  printf '%s' "$out"; }
 
 files=$(git ls-files) || report "git ls-files failed"
 bad=$(printf '%s\n' "$files" | g grep -E "$FORBIDDEN" | grep -v '^\.env\.example$')
@@ -33,6 +39,8 @@ emails=$(git log --all --format='%ae%n%ce' | sort -u | grep -vE '@users\.noreply
 
 commits=$(git rev-list --all --count)
 [ "${commits:-0}" -ge 1 ] || report "no commits visible (shallow clone?); refusing to report clean"
+
+[ -s "$ERRFLAG" ] && report "the scan itself errored (see scan error lines above); refusing to report clean"
 
 [ $fail -eq 0 ] && echo "privacy scan: clean ($commits commits, $(printf '%s\n' "$files" | wc -l | tr -d ' ') files)"
 exit $fail

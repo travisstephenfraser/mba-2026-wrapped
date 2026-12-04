@@ -34,6 +34,7 @@ MAX_ALSO_PARTNERS, MAX_WACKY_CANDIDATES = 2, 5
 RATE_LIMIT, RATE_WINDOW = 30, 60.0  # campus Wi-Fi puts many students behind one NAT IP
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # a real stats body is a few KB; bigger is spend abuse
 MAX_TITLES, MAX_TITLE_LEN = 300, 150
+TOTALS_KEYS = {"events", "meeting_hours", "sent_emails"}
 RETRY_BUDGET_S = 15.0  # skip the retry if the first Claude call already took this long
 NUM = (int, float)
 
@@ -74,8 +75,13 @@ def _shape_problems(s: dict) -> list[str]:
             isinstance(t, dict) and isinstance(t.get("phrase"), str) and len(t["phrase"]) <= 40 and isnum(t.get("count")) for t in j["top"])
         if not ok:
             bad.append("jargon")
-    if "totals" in s and not isinstance(s["totals"], dict):
+    # Codex review F9: totals was any dict, so a huge string could ride past every bound into the email regex.
+    tot = s.get("totals")
+    if "totals" in s and not (isinstance(tot, dict) and set(tot) <= TOTALS_KEYS
+                              and all(v is None or isnum(v) for v in tot.values())):
         bad.append("totals")
+    if any(len(x) > MAX_TITLE_LEN for x in _strings(s)):  # no string anywhere longer than a title, checked before any regex
+        bad.append("string_length")
     if s.get("cohort") not in (None, "Axe", "Blue", "Gold", "Oski", "EWMBA"):
         bad.append("cohort")
     t = s.get("titles", [])
@@ -83,6 +89,21 @@ def _shape_problems(s: dict) -> list[str]:
         bad.append("titles")
     return bad
 _hits: dict[str, deque] = defaultdict(deque)
+# Codex review F2: per-IP limits alone let many IPs spend the Claude key. Past this many Claude-backed requests per
+# minute on one instance, requests get template copy instead (the deck still renders). The Anthropic workspace's
+# spend limit is the backstop across instances.
+GLOBAL_CLAUDE_LIMIT = 120
+_claude_calls: deque = deque()
+
+
+def _claude_budget_left() -> bool:
+    now = time.monotonic()
+    while _claude_calls and now - _claude_calls[0] > RATE_WINDOW:
+        _claude_calls.popleft()
+    if len(_claude_calls) >= GLOBAL_CLAUDE_LIMIT:
+        return False
+    _claude_calls.append(now)
+    return True
 MAX_TRACKED_IPS = 5000  # past this, idle IPs are swept so a warm instance's memory stays bounded
 
 
@@ -131,6 +152,9 @@ def copy():
         return jsonify(error="email addresses are not accepted"), 400
 
     t0 = monotonic()
+    if not _claude_budget_left():
+        _log("fallback", 0, ["budget"], t0)
+        return jsonify(copy=fallback_copy(stats), source="fallback")
     problems = None
     by_card: dict = {}
     candidate = None

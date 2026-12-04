@@ -10,6 +10,9 @@ const MAX_TILES = 7;
 
 const fmt = (x) => (typeof x === "number" && !Number.isInteger(x) ? x.toFixed(1) : Number(x).toLocaleString("en-US"));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Mirrors api/_copy_check.py JOB_TITLE: the promotion is on the image by default, so only a short job title gets drawn.
+const JOB_TITLE = /\b(chief|officer|vp|vice president|head|director|lead|manager|president|captain|czar|guru|wizard|ninja|champion|commissioner|ambassador|minister|dean|chair|principal|partner|ceo|coo|cfo|cto|cmo|founder|executive|strategist|architect|specialist|curator|whisperer|overlord|maestro)\b/i;
+const titleShaped = (p) => p.length <= 40 && p.split(/\s+/).length <= 6 && JOB_TITLE.test(p);
 
 export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
   const tiles = [];
@@ -18,7 +21,7 @@ export function shareTiles(pub, priv, copy, { includeNames = false } = {}) {
     // Only {first_name} is filled on the image; other placeholders are dropped so names stay off unless opted in.
     const promo = copy.share.promotion.replace(/\{first_name\}/g, priv?.first_name || "You").replace(/\{\w+\}/g, "")
       .replace(/\s+([,.!?])/g, "$1").replace(/\s+/g, " ").replace(/[\s,]+$/, "").trim();
-    if (promo) add(promo, "YOUR UNOFFICIAL PROMOTION");
+    if (promo && titleShaped(promo)) add(promo, "YOUR UNOFFICIAL PROMOTION");
   }
   if (pub.coffee_chats) add(fmt(pub.coffee_chats), "MEETINGS & COFFEE CHATS");
   if (pub.partiful?.events) add(fmt(pub.partiful.events), "PARTIFUL EVENTS");
