@@ -19,3 +19,8 @@ test("CR2: getCopy returns server copy when it arrives in time", async () => {
   const c = await getCopy(PUB, { fetchImpl: async () => ({ ok: true, json: async () => ({ copy: { cover: { headline: "from server" } } }) }) });
   assert.equal(c.cover.headline, "from server");
 });
+
+test("the client waits 45 s for copy: a copy call that needs a retry took 28.6 s, too close to the old 30 s", async () => {
+  const { COPY_TIMEOUT_MS } = await import("../../public/js/copy.js");
+  assert.equal(COPY_TIMEOUT_MS, 45000);
+});
