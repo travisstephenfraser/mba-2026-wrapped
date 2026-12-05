@@ -37,6 +37,7 @@ Checked   2026-12-02: live URL answered HTTP 200
 - [Deployment](#deployment)
 - [Cost](#cost)
 - [Known limitations and what I would do next](#known-limitations-and-what-i-would-do-next)
+- [Credits](#credits)
 - [License](#license)
 - [Contributing](#contributing)
 
@@ -246,6 +247,10 @@ Measured 2026-12-02 from one call each on a realistic input (about 6k input toke
 - **Berkeley-only.** The OAuth app is Internal to the berkeley.edu org. Opening it to other schools would need Google verification and a security assessment for the restricted Gmail scope.
 - **Deferred hardening.** No content-security-policy headers yet. The rate limiter is per instance. A Google revoke callback that never fires can stall a finished scan.
 - **Vulnerability reports:** contact the repository owner through GitHub.
+
+## Credits
+
+- **Jennifer Sun** ([jennifersun022](https://github.com/jennifersun022)), Chief Creative Officer: the partners-in-crime meeting vibes, the clique and wackiest-event cards ([#6](https://github.com/travisstephenfraser/mba-2026-wrapped/pull/6)), and creative suggestions across the deck.
 
 ## License
 
